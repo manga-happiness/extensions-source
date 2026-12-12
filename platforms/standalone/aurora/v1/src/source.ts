@@ -2,7 +2,8 @@
 // Adapted from Keiyoushi extensions-source, lib-multisrc/aurora/Aurora.kt, ef952a64df831c33c29c276d9c283b4cd7633ce1;
 // Keiyoushi/Tachiyomi contributors.
 // Changes: SDK source factory with options for the members sources override; shared context quotas, cancellable
-// waits, typed errors instead of empty results, update flags, and a catalogue lookup for works restored without type.
+// waits, typed errors instead of empty results, update flags, a catalogue lookup for works restored without type, and
+// the browser headers of each request's `Fetch` kind from `src/fetch-headers.ts`.
 import {
   createDefaultContext,
   defineSource,
@@ -40,6 +41,8 @@ import {
   pagesPredicate,
 } from './dto.js';
 import type { AuroraManga } from './dto.js';
+import { fetchHeaders } from './fetch-headers.js';
+import type { FetchKind } from './fetch-headers.js';
 import { auroraIdentity } from './identity.js';
 import { extractNextJsHtml, extractNextJsResponse, scriptData } from './next-js.js';
 
@@ -98,11 +101,23 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
     return defineSource(manifest, (context) => {
       let key: Key | undefined;
 
-      const request = async (input: HttpRequest, operation: OperationOptions = {}): Promise<Response> => {
+      /** Upstream `client.get`/`client.post` with a `Fetch`: the browser headers of its kind, from `fetch.from` or the site. */
+      const request = async (
+        input: HttpRequest,
+        fetch: { kind: FetchKind; from?: string },
+        operation: OperationOptions = {},
+      ): Promise<Response> => {
         const url = new URL(input.url);
         const response = await context.http.request({
           ...input,
-          headers: { ...(url.host === host ? { 'Alt-Used': host } : {}), ...input.headers },
+          headers: {
+            ...(url.host === host ? { 'Alt-Used': host } : {}),
+            ...fetchHeaders(fetch.kind, input.url, base, {
+              ...(fetch.from ? { from: fetch.from } : {}),
+              ...(input.method ? { method: input.method } : {}),
+              ...(input.headers ? { headers: input.headers } : {}),
+            }),
+          },
           ...(operation.signal ? { signal: operation.signal } : {}),
         });
 
@@ -114,8 +129,7 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
 
         return response;
       };
-      const page = async (url: string, operation?: OperationOptions) =>
-        (await request({ url, headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } }, operation)).text();
+      const page = async (url: string, operation?: OperationOptions) => (await request({ url }, { kind: 'document' }, operation)).text();
       const series = async (path: string, operation?: OperationOptions): Promise<AuroraManga[]> => {
         const value = extractNextJsHtml(await page(`${base}${path}`, operation), seriesPredicate);
 
@@ -190,10 +204,7 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
 
         if (key && key.v === v && key.e === e) return key.k;
         const url = `${base}/api/atfield/key?v=${v}&e=${e}`;
-        const result = await readSourceJson<Partial<Key>>(
-          await request({ url, headers: { Accept: '*/*', Referer: chapterUrl } }, operation),
-          url,
-        );
+        const result = await readSourceJson<Partial<Key>>(await request({ url }, { kind: 'xhr', from: chapterUrl }, operation), url);
 
         if (typeof result.v !== 'number' || typeof result.e !== 'number' || !text(result.k)) {
           throw new SourceError('INVALID_RESPONSE', 'Aurora chapter key response changed');
@@ -204,7 +215,7 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
         return key.k;
       };
       // The server only checks that the gate link was requested and that the wait passed since the start.
-      const unlock = async (chapterUrl: string, rscHeaders: Record<string, string>, operation: OperationOptions = {}) => {
+      const unlock = async (chapterUrl: string, entry: string, rscHeaders: Record<string, string>, operation: OperationOptions = {}) => {
         const startedAt = context.clock.now();
         const startUrl = `${base}/api/gate/start`;
         const gate = await readSourceJson<{ data?: { token?: unknown; gateUrl?: unknown } }>(
@@ -212,9 +223,10 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
             {
               url: startUrl,
               method: 'POST',
-              headers: { Accept: '*/*', 'Content-Type': 'application/json', Origin: base, Referer: chapterUrl },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ returnTo: new URL(chapterUrl).pathname }),
             },
+            { kind: 'xhr', from: chapterUrl },
             operation,
           ),
           startUrl,
@@ -231,7 +243,7 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
           const response = await context.http.request({
             url: gateUrl,
             redirect: 'error',
-            headers: { Accept: 'text/html,*/*', Referer: `${base}/` },
+            headers: fetchHeaders('document', gateUrl, base, { from: chapterUrl }),
             ...(operation.signal ? { signal: operation.signal } : {}),
           });
 
@@ -247,7 +259,7 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
 
         for (let attempt = 0; attempt < gateAttempts; attempt++) {
           if (attempt > 0) await context.clock.sleep(gateRetryDelay, operation.signal);
-          const response = await request({ url: callback, headers: rscHeaders }, operation);
+          const response = await request({ url: callback, headers: rscHeaders }, { kind: 'xhr', from: entry }, operation);
           const error = new URL(response.url || callback).searchParams.get('gate_error');
 
           if (error === null) return extractNextJsResponse(response, pagesPredicate, callback);
@@ -310,10 +322,10 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
 
           const entry = entryUrl(base, type, slug);
           const chapterUrl = `${entry}/${encodeURIComponent(number)}`;
-          const rscHeaders = { Accept: '*/*', rsc: '1', 'next-url': new URL(entry).pathname, Referer: entry };
-          const response = await request({ url: chapterUrl, headers: rscHeaders }, operation);
+          const rscHeaders = { rsc: '1', 'next-url': new URL(entry).pathname };
+          const response = await request({ url: chapterUrl, headers: rscHeaders }, { kind: 'xhr', from: entry }, operation);
           const value =
-            (await extractNextJsResponse(response, pagesPredicate, chapterUrl)) ?? (await unlock(chapterUrl, rscHeaders, operation));
+            (await extractNextJsResponse(response, pagesPredicate, chapterUrl)) ?? (await unlock(chapterUrl, entry, rscHeaders, operation));
 
           if (value === undefined) throw new SourceError('INVALID_RESPONSE', 'Aurora chapter pages are missing', { url: chapterUrl });
           const payloads = readPages(value);

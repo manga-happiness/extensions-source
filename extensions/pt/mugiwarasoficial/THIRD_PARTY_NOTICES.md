@@ -8,7 +8,8 @@ replace the terms of the adapted upstream code below.
 
 - Upstream: https://github.com/keiyoushi/extensions-source
 - Reference: `ef952a64df831c33c29c276d9c283b4cd7633ce1`
-- Paths: `src/pt/mugiwarasoficial/`, `lib-multisrc/aurora/`.
+- Paths: `src/pt/mugiwarasoficial/`, `lib-multisrc/aurora/`, and the parts of `core/src/main/kotlin/keiyoushi/`
+  the platform uses (`utils/NextJs.kt`, `network/BrowserHeaders.kt`, `network/BrowserRequests.kt`).
 - Attribution: Keiyoushi extensions-source and its contributors, including the
   Tachiyomi extensions contributors whose work the project continues.
 - Terms: Apache License 2.0; the exact upstream license is retained in

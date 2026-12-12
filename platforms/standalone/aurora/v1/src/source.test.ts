@@ -121,6 +121,19 @@ describe('Aurora catalogue', () => {
     ]);
     expect(await source.getPopularManga(2)).toEqual({ items: [], page: 2, hasNextPage: false });
     expect(requests.map((request) => request.headers?.['Alt-Used'])).toEqual(['aurora.example.test', 'aurora.example.test']);
+    // Upstream `Fetch.DOCUMENT`: Chrome's navigation headers, coming from the site itself.
+    expect(requests[0]!.headers).toEqual({
+      'Alt-Used': 'aurora.example.test',
+      'Upgrade-Insecure-Requests': '1',
+      Accept:
+        'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,' +
+        'application/signed-exchange;v=b3;q=0.7',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-User': '?1',
+      'Sec-Fetch-Dest': 'document',
+      'Accept-Language': 'pt-BR,pt;q=0.9',
+    });
   });
 
   it('searches the catalogue by title, ignoring case', async () => {
@@ -258,7 +271,22 @@ describe('Aurora pages and images', () => {
     ]);
     const reader = requests.find((request) => request.url === `${BASE}/manga/obra-sintetica/12.5`)!;
 
-    expect(reader.headers).toMatchObject({ rsc: '1', 'next-url': '/manga/obra-sintetica', Referer: `${BASE}/manga/obra-sintetica` });
+    // Upstream `Fetch.XHR.from(entryUrl)`: a same-origin fetch() of the work page, without Origin on a GET.
+    expect(reader.headers).toEqual({
+      'Alt-Used': 'aurora.example.test',
+      Accept: '*/*',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-Mode': 'cors',
+      'Sec-Fetch-Dest': 'empty',
+      Referer: `${BASE}/manga/obra-sintetica`,
+      'Accept-Language': 'pt-BR,pt;q=0.9',
+      rsc: '1',
+      'next-url': '/manga/obra-sintetica',
+    });
+    expect(requests.find((request) => request.url.includes('/api/atfield/key'))!.headers).toMatchObject({
+      'Sec-Fetch-Mode': 'cors',
+      Referer: `${BASE}/manga/obra-sintetica/12.5`,
+    });
     expect(requests.filter((request) => request.url.includes('/api/atfield/key'))).toHaveLength(1);
     expect(requests.find((request) => request.url.includes('/api/atfield/key'))!.url).toBe(`${BASE}/api/atfield/key?v=1&e=20260101`);
     const image = await source.getImage(pages[0]!);
@@ -296,7 +324,21 @@ describe('Aurora pages and images', () => {
 
     expect(start.method).toBe('POST');
     expect(JSON.parse(String(start.body))).toEqual({ returnTo: '/manga/obra-sintetica/12.5' });
-    expect(requests.find((request) => request.url.startsWith('https://gate.example.test/'))!.redirect).toBe('error');
+    // A POST sends Origin; the gate link opens as a navigation from another origin (the same site here, both under
+    // example.test), with the origin as Referer.
+    expect(start.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      Origin: BASE,
+      Referer: `${BASE}/manga/obra-sintetica/12.5`,
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-Mode': 'cors',
+    });
+    const gate = requests.find((request) => request.url.startsWith('https://gate.example.test/'))!;
+
+    expect(gate.redirect).toBe('error');
+    expect(gate.headers).toMatchObject({ 'Sec-Fetch-Site': 'same-site', 'Sec-Fetch-Mode': 'navigate', Referer: `${BASE}/` });
+    expect(gate.headers).not.toHaveProperty('Alt-Used');
+    expect(gate.headers).not.toHaveProperty('Origin');
     expect(requests.filter((request) => request.url === `${BASE}/gate/callback?token=tok+1`)).toHaveLength(2);
     const at = (url: string) => requests.flatMap((request, index) => (request.url === url ? [times[index]!] : []));
     // The wait counts from just before the gate start, after the locked reader response.

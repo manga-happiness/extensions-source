@@ -33,6 +33,13 @@ request of the source), the gate constants `gateWaitMs` (10 s), `gateRetryDelayM
   then `/gate/callback?token=` up to `gateAttempts` times, retrying only `gate_error=too_fast`. Each image URL is
   decrypted with the chapter key of `/api/atfield/key?v=&e=` (cached per source instance by `v`/`e`): a pure
   TypeScript HMAC-SHA256 keystream (`src/hmac-sha256.ts`), because source code has no Node or JVM crypto.
+- Requests carry the browser headers of their upstream `Fetch` kind (`src/fetch-headers.ts`, from core
+  `keiyoushi/network/BrowserHeaders.kt`): work and list pages and the gate link as `Fetch.DOCUMENT`
+  (`Upgrade-Insecure-Requests`, the Chrome document `Accept`, `Sec-Fetch-Site`/`Mode: navigate`/`User: ?1`/`Dest:
+document`), the reader RSC, gate start and callback and the key as `Fetch.XHR` (`Accept: */*`, `Sec-Fetch-Mode: cors`,
+  `Sec-Fetch-Dest: empty`), each with the `Referer` and `Origin` browsers send from the page upstream names and
+  `Accept-Language: pt-BR,pt;q=0.9`. They are Chrome's over HTTP/1.1, the SDK transport's protocol, so without
+  `Priority`.
 - Images go through the SDK `fetchImage` with the site Referer, which rejects challenge HTML. `Alt-Used` is sent only
   to the site's own host.
 - Errors: HTTP failures and gate refusals are `HTTP_ERROR`, missing or changed flight data and empty page lists are
@@ -49,5 +56,7 @@ request of the source), the gate constants `gateWaitMs` (10 s), `gateRetryDelayM
   lookup of restored works.
 - `getMangaByUrl`, `getMangaUrl` and `getChapterUrl`: the SDK has no deep-link operations; manga and chapter `url`
   fields carry the same addresses.
-- Browser fetch metadata (`Fetch.DOCUMENT`/`Fetch.XHR` client hints and `Sec-Fetch-*`): the SDK transport owns the
-  request identity; the port sends the `Accept`, `Referer`, `Origin` and RSC headers the requests need.
+- Client hints (`Sec-CH-UA*`) and the browser's header order: the host owns the User-Agent the hints describe and the
+  transport the order. `Accept-Language` is the site's language, not the device's locales.
+- Browser headers on images: upstream leaves them to the app's default image request; the port keeps the SDK
+  `fetchImage` request with the site Referer.
