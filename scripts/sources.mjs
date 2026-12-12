@@ -50,7 +50,10 @@ export const platformWorkspaces = discoverWorkspaces('platforms', 3);
 
 /** Pinned upstream revisions of every repository ports adapt. The first is the default for new ports. */
 export const pinnedUpstreams = {
-  'https://github.com/keiyoushi/extensions-source': ['ef952a64df831c33c29c276d9c283b4cd7633ce1'],
+  'https://github.com/keiyoushi/extensions-source': [
+    '755aba3059995425eeab7353ea83990c944e5032',
+    'ef952a64df831c33c29c276d9c283b4cd7633ce1',
+  ],
 };
 
 /**
