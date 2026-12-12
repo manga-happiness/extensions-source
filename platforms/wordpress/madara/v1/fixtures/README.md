@@ -1,7 +1,7 @@
 # madara platform controlled fixtures
 
 Synthetic WP Manga markup shaped like the selectors of Keiyoushi `lib-multisrc/madara` at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`. Titles, people, slugs and image URLs are invented; the
+`755aba3059995425eeab7353ea83990c944e5032`. Titles, people, slugs and image URLs are invented; the
 files are deterministic parsing fixtures, not captured evidence of any website. No credentials or
 downloaded manga content are included.
 
@@ -10,3 +10,9 @@ downloaded manga content are included.
 - `chapters.html`: chapter list fragment of the `ajax/chapters/` endpoint.
 - `chapter.html` / `chapter-paged.html`: list reader and the paged reader that requires `?style=list`.
 - `directory.html`: archive page whose genre widget feeds the dynamic genre filter.
+- `details-shortlink.html`: work page whose post ID is only in a relative `?post_type=wp-manga&p=` shortlink, with a
+  `>> TYPE` title suffix.
+- `chapters-locked.html`: chapter list with locked premium chapters linking to `#` and `javascript:`.
+- `chapters-month-day.html`: chapter list with `MM/dd` dates without a year.
+- `get-chapters.json`: `wp-manga-get-chapters` answer (`data.html` holding the chapter list).
+- `chapter-login.html`: chapter page showing the WP Manga login notice instead of images.

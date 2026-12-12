@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/madara (MadaraBase.parseChapterDate),
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
-// Changes: the subset of DateTimeFormatter patterns the madara sources use, an injected clock and ISO-8601 UTC output.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/madara (MadaraBase.parseChapterDate, parseMonthDay and
+// placeDatesInYears), 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// Changes: the subset of DateTimeFormatter patterns the madara sources use, an injected clock and ISO-8601 UTC output;
+// MM/dd dates without a year and their years computed on ISO dates.
 
 export type MadaraDateLocale = 'en' | 'pt';
 
@@ -174,4 +175,57 @@ export function chapterDateParser(
 
     return absolute(value, compiled, locale);
   };
+}
+
+const MONTH_DAY = /^(\d{2})\/(\d{2})$/;
+
+/** `java.time` date arithmetic: a day past the end of its month (29 February) becomes the month's last day. */
+function clampedDate(year: number, month: number, day: number): number {
+  return Date.UTC(year, month - 1, Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate()));
+}
+
+const minusYear = (time: number) => {
+  const date = new Date(time);
+
+  return clampedDate(date.getUTCFullYear() - 1, date.getUTCMonth() + 1, date.getUTCDate());
+};
+
+/**
+ * Upstream `parseMonthDay` (`chapterDatesWithoutYear`): an `MM/dd` date in the current UTC year, or the previous one when
+ * it would fall after today. Anything else, impossible days included, is undefined.
+ */
+export function monthDayDateParser(now: () => number): (value: string | undefined) => string | undefined {
+  return (value) => {
+    const match = MONTH_DAY.exec(value?.trim() ?? '');
+
+    if (!match) return undefined;
+    const month = Number(match[1]);
+    const day = Number(match[2]);
+
+    // `MonthDay.of` accepts 29 February in any year.
+    if (month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(2024, month, 0)).getUTCDate()) return undefined;
+    const today = Math.floor(now() / DAY_MS) * DAY_MS;
+    const date = clampedDate(new Date(today).getUTCFullYear(), month, day);
+
+    return new Date(date > today ? minusYear(date) : date).toISOString();
+  };
+}
+
+/**
+ * Upstream `placeDatesInYears`, for chapter lists newest first whose dates have no year: an older chapter whose day
+ * falls after the newer one's is from an earlier year. Every dated chapter moves to the start of its UTC day.
+ */
+export function placeDatesInYears<T extends { uploadedAt?: string }>(chapters: T[]): T[] {
+  let newer: number | undefined;
+
+  return chapters.map((chapter) => {
+    if (!chapter.uploadedAt) return chapter;
+    let date = Math.floor(Date.parse(chapter.uploadedAt) / DAY_MS) * DAY_MS;
+
+    while (newer !== undefined && date > newer) date = minusYear(date);
+
+    newer = date;
+
+    return { ...chapter, uploadedAt: new Date(date).toISOString() };
+  });
 }

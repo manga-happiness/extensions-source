@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultContext, SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, HttpRequest, Manga, SourceManifest } from '@manga-happiness/extractor-sdk';
 import archive from '../fixtures/archive.html?raw';
+import chapterLogin from '../fixtures/chapter-login.html?raw';
 import chapterPaged from '../fixtures/chapter-paged.html?raw';
 import chapterPage from '../fixtures/chapter.html?raw';
+import chaptersLocked from '../fixtures/chapters-locked.html?raw';
+import chaptersMonthDay from '../fixtures/chapters-month-day.html?raw';
 import chapters from '../fixtures/chapters.html?raw';
+import detailsShortlink from '../fixtures/details-shortlink.html?raw';
 import details from '../fixtures/details.html?raw';
 import directory from '../fixtures/directory.html?raw';
+import getChapters from '../fixtures/get-chapters.json?raw';
 import { md5 } from './protector.js';
 import { createMadaraSource } from './source.js';
+import { withoutWordPressSize } from './thumbnails.js';
 import type { MadaraOptions } from './source.js';
 
 const manifest: SourceManifest = {
@@ -252,6 +258,15 @@ describe('madara platform catalogue', () => {
       'genreCondition',
       'genres',
     ]);
+    expect(filters.find((filter) => filter.id === 'status')).toMatchObject({
+      choices: [
+        { value: 'end', label: 'Completed' },
+        { value: 'on-going', label: 'Ongoing' },
+        { value: 'canceled', label: 'Canceled' },
+        { value: 'on-hold', label: 'On Hold' },
+        { value: 'upcoming', label: 'Upcoming' },
+      ],
+    });
     expect(filters.at(-1)).toMatchObject({
       type: 'multi-select',
       dynamic: true,
@@ -613,5 +628,158 @@ describe('madara platform chapter loader', () => {
         metadata: { mangaPath: '/manga/first-fixture/' },
       },
     ]);
+  });
+});
+
+const json = (body: string) => new Response(body, { headers: { 'content-type': 'application/json; charset=UTF-8' } });
+
+describe('madara platform at the newer upstream revision', () => {
+  it('skips locked premium chapters that link to # or javascript:', async () => {
+    const { source } = fixture({ chapterMode: 'manga-ajax' }, (_, url) =>
+      url.pathname === '/manga/first-fixture/ajax/chapters/' ? html(chaptersLocked) : undefined,
+    );
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true });
+
+    expect(update.chapters?.map((value) => [value.id, value.name])).toEqual([['chapter-3', 'Chapter 3']]);
+  });
+
+  it('reads the post ID from the p parameter of a relative shortlink and strips the title type suffix', async () => {
+    const { source, requests } = fixture({ chapterMode: 'admin-ajax', titleHasTypeSuffix: true }, (request, url) => {
+      if (url.pathname === '/manga/first-fixture/') return html(detailsShortlink);
+      if (url.pathname === '/wp-admin/admin-ajax.php') return html(chapters);
+
+      return undefined;
+    });
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: true });
+
+    expect(Object.fromEntries(form(requests[1]!))).toEqual({ action: 'manga_get_chapters', manga: '303' });
+    expect(update.manga).toMatchObject({ title: 'Shortlink Fixture', metadata: { slug: 'first-fixture', postId: '303' } });
+
+    const plain = fixture({}, (_, url) => (url.pathname === '/manga/first-fixture/' ? html(detailsShortlink) : undefined));
+
+    expect((await plain.source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: false })).manga.title).toBe(
+      'Shortlink Fixture >> MANHWA',
+    );
+  });
+
+  it('posts wp-manga-get-chapters and parses the HTML of its JSON answer', async () => {
+    const { source, requests } = fixture({ chapterMode: 'admin-ajax-get-chapters' }, (request, url) =>
+      url.pathname === '/wp-admin/admin-ajax.php' && form(request).get('action') === 'wp-manga-get-chapters'
+        ? json(getChapters)
+        : undefined,
+    );
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true });
+
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://madara.test/manga/first-fixture/',
+      'https://madara.test/wp-admin/admin-ajax.php',
+    ]);
+    expect(requests[1]).toMatchObject({ method: 'POST' });
+    expect(requests[1]!.headers).toMatchObject({
+      'X-Requested-With': 'XMLHttpRequest',
+      Referer: 'https://madara.test/manga/first-fixture/',
+    });
+    expect(Object.fromEntries(form(requests[1]!))).toEqual({ action: 'wp-manga-get-chapters', manga_id: '101', offset: '0' });
+    expect(update.chapters?.map((value) => [value.id, value.url, value.uploadedAt])).toEqual([
+      ['chapter-2', 'https://madara.test/manga/first-fixture/chapter-2/', '2024-01-05T00:00:00.000Z'],
+      ['chapter-1', 'https://madara.test/manga/first-fixture/chapter-1/', undefined],
+    ]);
+
+    // A known post ID skips the work page, as the other endpoints that need only the work path.
+    await source.getMangaUpdate({
+      manga: work({ metadata: { slug: 'first-fixture', postId: '101' } }),
+      fetchDetails: false,
+      fetchChapters: true,
+    });
+    expect(requests).toHaveLength(3);
+  });
+
+  it('fails wp-manga-get-chapters answers without HTML or JSON instead of returning no chapters', async () => {
+    const manga = work({ metadata: { slug: 'first-fixture', postId: '101' } });
+    const refused = fixture({ chapterMode: 'admin-ajax-get-chapters' }, (_, url) =>
+      url.pathname === '/wp-admin/admin-ajax.php' ? json('{"success":false,"data":{"html":null,"message":"Invalid manga"}}') : undefined,
+    );
+    const broken = fixture({ chapterMode: 'admin-ajax-get-chapters' }, (_, url) =>
+      url.pathname === '/wp-admin/admin-ajax.php' ? html('0') : undefined,
+    );
+    const garbage = fixture({ chapterMode: 'admin-ajax-get-chapters' }, (_, url) =>
+      url.pathname === '/wp-admin/admin-ajax.php' ? html('<html>not json</html>') : undefined,
+    );
+
+    for (const { source } of [refused, broken, garbage]) {
+      const error = await failure(source.getMangaUpdate({ manga, fetchDetails: false, fetchChapters: true }));
+
+      expect(error.code).toBe('INVALID_RESPONSE');
+      expect(error.message).not.toContain('Invalid manga');
+    }
+  });
+
+  it('uses the configured page parameter of the paginated chapter endpoint', async () => {
+    const { source, requests } = fixture(
+      { chapterMode: 'manga-ajax-paginated', chapterAjaxPaginatedParam: 'mdxr_chapter_page' },
+      (_, url) => {
+        if (url.pathname !== '/manga/first-fixture/ajax/chapters/') return undefined;
+
+        return url.search === '?mdxr_chapter_page=1' ? html(chapters) : html('', 404);
+      },
+    );
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true });
+
+    expect(update.chapters).toHaveLength(2);
+    expect(requests.map((request) => new URL(request.url).search)).toEqual(['?mdxr_chapter_page=1', '?mdxr_chapter_page=2']);
+  });
+
+  it('places MM/dd chapter dates in years from the newest chapter down', async () => {
+    const { source } = fixture({ chapterMode: 'manga-ajax', chapterDatesWithoutYear: true }, (_, url) =>
+      url.pathname === '/manga/first-fixture/ajax/chapters/' ? html(chaptersMonthDay) : undefined,
+    );
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true });
+
+    expect(update.chapters?.map((value) => [value.id, value.uploadedAt])).toEqual([
+      ['chapter-5', '2025-03-10T00:00:00.000Z'],
+      ['chapter-4', '2025-03-02T00:00:00.000Z'],
+      ['chapter-3', '2024-12-30T00:00:00.000Z'],
+      ['chapter-2', '2024-02-28T00:00:00.000Z'],
+      ['chapter-1', undefined],
+    ]);
+
+    const plain = fixture({ chapterMode: 'manga-ajax' }, (_, url) =>
+      url.pathname === '/manga/first-fixture/ajax/chapters/' ? html(chaptersMonthDay) : undefined,
+    );
+    const dates = (await plain.source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true })).chapters?.map(
+      (value) => value.uploadedAt,
+    );
+
+    expect(dates).toEqual(['2025-03-10T12:30:00.000Z', undefined, undefined, undefined, undefined]);
+  });
+
+  it('rewrites archive and details covers through processThumbnail', async () => {
+    const seen: Array<[string, boolean]> = [];
+    const processThumbnail = (url: string, fromSearch: boolean) => {
+      seen.push([url, fromSearch]);
+
+      return withoutWordPressSize(url);
+    };
+    const { source } = fixture({ processThumbnail });
+    const popular = await source.getPopularManga(1);
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: false });
+
+    expect(popular.items.map((item) => item.coverUrl)).toEqual([
+      'https://madara.test/wp-content/uploads/first.jpg',
+      'https://madara.test/wp-content/uploads/second.jpg',
+    ]);
+    expect(update.manga.coverUrl).toBe('https://madara.test/wp-content/uploads/first.jpg');
+    expect(seen.map(([, fromSearch]) => fromSearch)).toEqual([true, true, false]);
+    expect(withoutWordPressSize('https://madara.test/a-1x2/cover-175x238.webp')).toBe('https://madara.test/a-1x2/cover.webp');
+    expect(withoutWordPressSize('https://madara.test/cover-175x238.jpg?ver=2')).toBe('https://madara.test/cover-175x238.jpg?ver=2');
+  });
+
+  it('reports the login notice of a chapter as an unsupported login instead of an empty page list', async () => {
+    const { source } = fixture({}, (_, url) => (url.pathname === '/manga/first-fixture/chapter-3/' ? html(chapterLogin) : undefined));
+
+    expect(await failure(source.getPageList(chapter()))).toMatchObject({
+      code: 'UNSUPPORTED_CAPABILITY',
+      details: { url: 'https://madara.test/manga/first-fixture/chapter-3/', reason: 'login_required' },
+    });
   });
 });

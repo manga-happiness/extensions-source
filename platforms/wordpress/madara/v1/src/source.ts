@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (Madara.kt and MadaraBase.kt),
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript factory on the public SDK with the overridable members as options; textual slug identities
-// instead of post IDs and memos; typed errors, cancellation, SDK rate limits and image validation; no view counter.
+// instead of post IDs and memos; typed errors, cancellation, SDK rate limits and image validation; no view counter;
+// the login notice of a chapter is UNSUPPORTED_CAPABILITY (no account sessions).
 import {
   createDefaultContext,
   defineSource,
@@ -29,7 +30,7 @@ import type {
   SourceFactory,
   SourceManifest,
 } from '@manga-happiness/extractor-sdk';
-import { chapterDateParser } from './dates.js';
+import { chapterDateParser, monthDayDateParser, placeDatesInYears } from './dates.js';
 import type { MadaraDateLocale } from './dates.js';
 import { appendFilters, browseSort, genreFilters, searchFilters, staticFilters } from './filters.js';
 import type { MadaraGenre, MadaraLanguage } from './filters.js';
@@ -40,7 +41,8 @@ import { absoluteUrl, ownText, query, queryFirst, rawText } from './selectors.js
 import { mangaStatus } from './status.js';
 
 /** Upstream `ChapterMode`: where the chapter list of a work comes from. */
-export type MadaraChapterMode = 'manga-page' | 'admin-ajax' | 'manga-ajax' | 'manga-ajax-paginated' | 'manga-ajax-query';
+export type MadaraChapterMode =
+  'manga-page' | 'admin-ajax' | 'admin-ajax-get-chapters' | 'manga-ajax' | 'manga-ajax-paginated' | 'manga-ajax-query';
 
 /** Upstream `open` selectors; Jsoup extensions (`:contains`, `:has`, `+`) are supported. */
 export interface MadaraSelectors {
@@ -143,6 +145,14 @@ export interface MadaraOptions {
   chapterLoader?: MadaraChapterLoader;
   /** Chapter form exported to the upstream identity (see `madaraIdentity`). */
   upstreamChapterUrlForm?: 'slug' | 'path';
+  /** Upstream `chapterAjaxPaginatedParam`: page parameter of `manga-ajax-paginated` (`t` by default). */
+  chapterAjaxPaginatedParam?: string;
+  /** Upstream `titleHasTypeSuffix`: details titles end in the series type (`Title >> MANHWA`), which is removed. */
+  titleHasTypeSuffix?: boolean;
+  /** Upstream `chapterDatesWithoutYear`: chapter dates are `MM/dd`, placed in years from the newest chapter down. */
+  chapterDatesWithoutYear?: boolean;
+  /** Upstream `processThumbnail`: rewrites cover URLs of archive cards (`fromSearch`) and details. */
+  processThumbnail?: (url: string, fromSearch: boolean) => string | undefined;
 }
 
 const ACCEPT_LANGUAGE: Record<MadaraLanguage, string> = {
@@ -154,6 +164,7 @@ const PAGINATED_CHAPTERS_LIMIT = 500;
 const URL_CANDIDATE = /^https?:\/\/[^\s/$.?#].\S*$/;
 const DESCRIPTOR = /^(\d+|\d+\.\d+)[wx]$/;
 const UPDATING = /Updating|Atualizando/i;
+const TYPE_SUFFIX = /\s*>>\s*\S+$/;
 
 /** Largest candidate of a `srcset`, as upstream `getSrcSetImage`. */
 function srcSetImage(value: string): string | undefined {
@@ -198,6 +209,7 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
   const sub = options.mangaSubString ?? 'manga';
   const genreDirectory = options.genreDirectory ?? 'manga-genre';
   const mode = options.chapterMode ?? 'manga-page';
+  const paginatedParam = options.chapterAjaxPaginatedParam ?? 't';
   const pageSize = options.pageSize ?? 25;
   const filterNonMangaItems = options.filterNonMangaItems ?? true;
   const ajaxTemplate = options.ajaxTemplate ?? 'madara-core/content/content-archive';
@@ -217,11 +229,18 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
           };
 
     return defineSource(manifest, (context) => {
-      const parseDate = chapterDateParser(
+      const now = () => context.clock.now();
+      const absoluteDate = chapterDateParser(
         options.chapterDateFormat ?? 'MMMM d, yyyy',
         options.chapterDateLocale ?? (language === 'en' ? 'en' : 'pt'),
-        () => context.clock.now(),
+        now,
       );
+      const monthDayDate = monthDayDateParser(now);
+      const parseDate = options.chapterDatesWithoutYear
+        ? (value: string | undefined) => monthDayDate(value) ?? absoluteDate(value)
+        : absoluteDate;
+      const thumbnail = (url: string | undefined, fromSearch: boolean) =>
+        url && options.processThumbnail ? options.processThumbnail(url, fromSearch) : url;
       const fetchResponse = async (request: HttpRequest, operation: OperationOptions = {}) => {
         const response = await inspectChallenge(
           await context.http.request({
@@ -333,7 +352,7 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
           seen.add(slug);
           const title = (selectors.archiveTitle ? htmlText(queryFirst(element, selectors.archiveTitle)) : '') || htmlText(link);
           const image = queryFirst(element, 'img');
-          const cover = image ? imageFromElement(image, location) : undefined;
+          const cover = thumbnail(image ? imageFromElement(image, location) : undefined, true);
 
           return [reference(slug, title || slug, { postId, ...(cover ? { coverUrl: cover } : {}) })];
         });
@@ -378,15 +397,19 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
 
         return { items, page, hasNextPage: items.length === pageSize };
       };
-      const documentPostId = (document: HtmlNode): string | undefined =>
+      const documentPostId = (document: HtmlNode, location: string): string | undefined =>
         htmlAttribute(queryFirst(document, '[id^=manga-chapters-holder]'), 'data-id')?.trim() ||
         htmlAttribute(queryFirst(document, 'input.rating-post-id'), 'value')?.trim() ||
         htmlAttribute(queryFirst(document, 'a[data-post]'), 'data-post')?.trim() ||
-        /[?&]p=([^&#]+)/.exec(htmlAttribute(queryFirst(document, 'link[rel=shortlink]'), 'href') ?? '')?.[1] ||
+        // The `p` query parameter of the shortlink (`/?p=<id>` or `/?post_type=wp-manga&p=<id>`).
+        absoluteUrl(htmlAttribute(queryFirst(document, 'link[rel=shortlink]'), 'href'), location)
+          ?.searchParams.get('p')
+          ?.trim() ||
         undefined;
       const texts = (document: HtmlNode, selector: string) => query(document, selector).map(htmlText).filter(Boolean);
       const parseDetails = (document: HtmlNode, location: string, slug: string, postId: string | undefined): Manga => {
-        const title = ownText(queryFirst(document, selectors.detailsTitle));
+        const own = ownText(queryFirst(document, selectors.detailsTitle));
+        const title = options.titleHasTypeSuffix ? own.replace(TYPE_SUFFIX, '') : own;
 
         if (!title) throw new SourceError('INVALID_RESPONSE', `${manifest.name} work page has no title`, { url: location });
         const people = (selector: string) => texts(document, selector).filter((name) => !UPDATING.test(name));
@@ -397,8 +420,8 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
           .map(htmlText)
           .filter(Boolean)
           .join('\n\n');
-        const thumbnail = queryFirst(document, selectors.detailsThumbnail);
-        const cover = thumbnail ? imageFromElement(thumbnail, location) : undefined;
+        const thumbnailElement = queryFirst(document, selectors.detailsThumbnail);
+        const cover = thumbnail(thumbnailElement ? imageFromElement(thumbnailElement, location) : undefined, false);
         const status = query(document, selectors.detailsStatus).at(-1);
         const genreNames = query(document, selectors.detailsGenre)
           .filter((element) => {
@@ -443,11 +466,14 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
       };
       const parseChapterList = (document: HtmlNode, manga: Manga, path: string): Chapter[] => {
         const seen = new Set<string>();
-
-        return query(document, selectors.chapterList).flatMap((element) => {
+        const list = query(document, selectors.chapterList).flatMap((element) => {
           const link = queryFirst(element, selectors.chapterUrl);
+          const href = htmlAttribute(link, 'href')?.trim() ?? '';
+
+          // Locked premium chapters link to "#" until bought, which would resolve to the work page.
+          if (href.startsWith('#') || href.startsWith('javascript:')) return [];
           const chapter = chapterReference(manga, path, {
-            url: htmlAttribute(link, 'href') ?? '',
+            url: href,
             name: (selectors.chapterName ? htmlText(queryFirst(element, selectors.chapterName)) : '') || htmlText(link),
             date:
               htmlAttribute(queryFirst(element, 'img:not(.thumb)'), 'alt')?.trim() ||
@@ -461,6 +487,8 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
 
           return [chapter];
         });
+
+        return options.chapterDatesWithoutYear ? placeDatesInYears(list) : list;
       };
       const chapterAjaxUrl = (path: string) => `${base}${path.replace(/\/+$/, '')}/ajax/chapters/`;
       const fetchChapters = async (
@@ -494,6 +522,26 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
 
             return parseChapterList(await ajax(`${base}/wp-admin/admin-ajax.php`, body, path, operation), manga, path);
           }
+          case 'admin-ajax-get-chapters': {
+            if (!postId) throw new SourceError('INVALID_RESPONSE', `${manifest.name} work page has no post ID`);
+            const url = `${base}/wp-admin/admin-ajax.php`;
+            const body = new URLSearchParams({ action: 'wp-manga-get-chapters', manga_id: postId, offset: '0' });
+            const text = await fetchText({ url, method: 'POST', headers: xhrHeaders(path), body: body.toString() }, operation);
+            let data: unknown;
+
+            try {
+              data = (JSON.parse(text) as { data?: unknown } | null)?.data;
+            } catch {
+              throw new SourceError('INVALID_RESPONSE', `${manifest.name} chapter list is not JSON`, { url });
+            }
+
+            const html = (data as { html?: unknown } | null | undefined)?.html;
+
+            // Upstream fails with the site's `message` when `html` is missing; site prose stays out of the error.
+            if (typeof html !== 'string') throw new SourceError('INVALID_RESPONSE', `${manifest.name} refused the chapter list`, { url });
+
+            return parseChapterList(parseHtml(html), manga, path);
+          }
           case 'manga-ajax':
             return parseChapterList(await ajax(chapterAjaxUrl(path), new URLSearchParams(), path, operation), manga, path);
           case 'manga-ajax-query': {
@@ -510,7 +558,7 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
             let lastId: string | undefined;
 
             for (let page = 1; page <= PAGINATED_CHAPTERS_LIMIT; page++) {
-              const url = `${chapterAjaxUrl(path)}?t=${page}`;
+              const url = `${chapterAjaxUrl(path)}?${encodeURIComponent(paginatedParam)}=${page}`;
               const response = await fetchResponse({ url, method: 'POST', headers: xhrHeaders(path), body: '' }, operation);
 
               if (response.status === 404) {
@@ -620,7 +668,7 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
             typeof input.manga.metadata.postId === 'string' && input.manga.metadata.postId ? input.manga.metadata.postId : undefined;
           const chaptersNeedDocument = options.chapterLoader
             ? options.chapterLoader.needsDocument
-            : mode === 'manga-page' || (mode === 'admin-ajax' && !known);
+            : mode === 'manga-page' || ((mode === 'admin-ajax' || mode === 'admin-ajax-get-chapters') && !known);
 
           // Chapter endpoints that need only the work path run alongside the details page, as upstream.
           if (input.fetchChapters && !chaptersNeedDocument) {
@@ -630,13 +678,13 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
             ]);
 
             return {
-              manga: page ? parseDetails(page.document, page.url, slug, documentPostId(page.document) ?? known) : input.manga,
+              manga: page ? parseDetails(page.document, page.url, slug, documentPostId(page.document, page.url) ?? known) : input.manga,
               chapters,
             };
           }
 
           const page = await workDocument(slug, operation);
-          const postId = documentPostId(page.document) ?? known;
+          const postId = documentPostId(page.document, page.url) ?? known;
           const manga = input.fetchDetails ? parseDetails(page.document, page.url, slug, postId) : input.manga;
 
           if (!input.fetchChapters) return { manga };
@@ -670,6 +718,14 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
                 return image ? [imageFromElement(image, location)] : [];
               });
           const valid = images.filter((image): image is string => Boolean(image));
+
+          // The notice WP Manga shows guests on chapters set to need an account; the platform has no account sessions.
+          if (!protector && !valid.length && queryFirst(document, '.content-blocked.login-required')) {
+            throw new SourceError('UNSUPPORTED_CAPABILITY', `${manifest.name} chapter requires a site login`, {
+              url: location,
+              reason: 'login_required',
+            });
+          }
 
           if (!valid.length) throw new SourceError('INVALID_RESPONSE', `${manifest.name} returned no chapter images`, { url: location });
 

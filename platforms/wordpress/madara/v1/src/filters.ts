@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (Madara.getFilterList/addFilters, Filters.kt and
-// assets/i18n), ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// assets/i18n), 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions with stable values, labels for the platform's languages and the WP Manga form fields.
 import { resolveFilters, SourceError } from '@manga-happiness/extractor-sdk';
 import type { FilterDefinition, JsonValue } from '@manga-happiness/extractor-sdk';
@@ -23,6 +23,7 @@ const LABELS = {
     ongoing: 'Ongoing',
     canceled: 'Canceled',
     onHold: 'On Hold',
+    upcoming: 'Upcoming',
     orderBy: 'Order By',
     relevance: 'Relevance',
     latest: 'Latest',
@@ -49,6 +50,7 @@ const LABELS = {
     ongoing: 'Em andamento',
     canceled: 'Cancelado',
     onHold: 'Pausado',
+    upcoming: 'Em breve',
     orderBy: 'Ordenar por',
     relevance: 'Relevância',
     latest: 'Recentes',
@@ -93,6 +95,7 @@ export function staticFilters(language: MadaraLanguage): FilterDefinition[] {
         { value: 'on-going', label: label.ongoing },
         { value: 'canceled', label: label.canceled },
         { value: 'on-hold', label: label.onHold },
+        { value: 'upcoming', label: label.upcoming },
       ],
     },
     {

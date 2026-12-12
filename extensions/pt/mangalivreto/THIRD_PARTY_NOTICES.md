@@ -7,7 +7,8 @@ replace the terms of the adapted upstream code below.
 ## Keiyoushi extensions-source
 
 - Upstream: https://github.com/keiyoushi/extensions-source
-- Reference: `ef952a64df831c33c29c276d9c283b4cd7633ce1`
+- Reference: `ef952a64df831c33c29c276d9c283b4cd7633ce1` (`src/pt/mangalivreto/`) and
+  `755aba3059995425eeab7353ea83990c944e5032` (`lib-multisrc/madara/`)
 - Paths: `src/pt/mangalivreto/`, `lib-multisrc/madara/`.
 - Attribution: Keiyoushi extensions-source and its contributors, including the
   Tachiyomi extensions contributors whose work the project continues.

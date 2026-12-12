@@ -1,0 +1,7 @@
+{
+  "success": true,
+  "data": {
+    "html": "<ul class=\"main version-chap\"><li class=\"wp-manga-chapter\"><a href=\"https://madara.test/manga/first-fixture/chapter-2/\">Chapter 2</a><span class=\"chapter-release-date\"><i>January 5, 2024</i></span></li><li class=\"wp-manga-chapter\"><a href=\"/manga/first-fixture/chapter-1/\">Chapter 1</a></li></ul>",
+    "message": null
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { htmlText, parseHtml } from '@manga-happiness/extractor-sdk';
-import { chapterDateParser } from './dates.js';
+import { chapterDateParser, monthDayDateParser, placeDatesInYears } from './dates.js';
 import { md5 } from './protector.js';
 import { absoluteUrl, ownText, query, queryFirst } from './selectors.js';
 import { mangaStatus } from './status.js';
@@ -62,6 +62,43 @@ describe('madara chapter dates', () => {
     expect(parse('  ')).toBeUndefined();
     expect(parse('31/02/2024')).toBeUndefined();
     expect(parse('novo')).toBeUndefined();
+  });
+});
+
+describe('madara dates without a year', () => {
+  it('parses MM/dd in the current UTC year, or the previous one when it would be in the future', () => {
+    const parse = monthDayDateParser(() => NOW);
+
+    expect(parse('03/10')).toBe('2025-03-10T00:00:00.000Z');
+    expect(parse(' 03/11 ')).toBe('2024-03-11T00:00:00.000Z');
+    expect(parse('02/29')).toBe('2025-02-28T00:00:00.000Z');
+    expect(parse('13/01')).toBeUndefined();
+    expect(parse('02/30')).toBeUndefined();
+    expect(parse('3/1')).toBeUndefined();
+    expect(parse('03/01/2024')).toBeUndefined();
+    expect(parse(undefined)).toBeUndefined();
+  });
+
+  it('moves older chapters whose day falls after a newer one into earlier years', () => {
+    expect(
+      placeDatesInYears([
+        { id: 'a', uploadedAt: '2025-01-03T08:00:00.000Z' },
+        { id: 'b' },
+        { id: 'c', uploadedAt: '2025-12-31T00:00:00.000Z' },
+        { id: 'd', uploadedAt: '2024-02-29T00:00:00.000Z' },
+        { id: 'e', uploadedAt: '2024-11-01T00:00:00.000Z' },
+      ]),
+    ).toEqual([
+      { id: 'a', uploadedAt: '2025-01-03T00:00:00.000Z' },
+      { id: 'b' },
+      { id: 'c', uploadedAt: '2024-12-31T00:00:00.000Z' },
+      { id: 'd', uploadedAt: '2024-02-29T00:00:00.000Z' },
+      { id: 'e', uploadedAt: '2023-11-01T00:00:00.000Z' },
+    ]);
+    expect(placeDatesInYears([{ uploadedAt: '2023-01-01T00:00:00.000Z' }, { uploadedAt: '2024-02-29T00:00:00.000Z' }])).toEqual([
+      { uploadedAt: '2023-01-01T00:00:00.000Z' },
+      { uploadedAt: '2022-02-28T00:00:00.000Z' },
+    ]);
   });
 });
 
