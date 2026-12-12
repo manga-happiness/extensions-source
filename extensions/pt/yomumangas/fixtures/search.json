@@ -1,0 +1,7 @@
+{
+  "mangas": [
+    { "id": 87, "slug": "fixture-work-one", "title": "Fixture Work One", "cover": "b2://covers/fixture-one.webp" },
+    { "id": 90, "slug": "fixture-work-two", "title": "Fixture Work Two", "cover": "b2://covers/fixture-two.webp" }
+  ],
+  "pages": 3
+}

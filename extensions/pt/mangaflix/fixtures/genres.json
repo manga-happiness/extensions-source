@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "_id": "genre-action",
+      "name": "Ação"
+    },
+    {
+      "_id": "genre-drama",
+      "name": "Drama"
+    }
+  ]
+}

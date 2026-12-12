@@ -1,0 +1,11 @@
+{
+  "sucesso": true,
+  "capitulo": {
+    "obra_id": 1625,
+    "numero": 139,
+    "paginas": [
+      { "numero": 2, "cdn_id": "obras/1625/139/02.webp" },
+      { "numero": 1, "cdn_id": "obras/1625/139/01.webp" }
+    ]
+  }
+}

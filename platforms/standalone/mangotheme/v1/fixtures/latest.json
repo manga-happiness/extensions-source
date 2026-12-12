@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "dados": [
+    {
+      "id": 103,
+      "nome": "Latest Work",
+      "banner_imagem": "banners/103.webp",
+      "descricao": "   ",
+      "status_id": 5
+    }
+  ],
+  "pagination": { "pagina": 1, "limite": 24, "total": 30, "totalPaginas": 2, "hasNextPage": true }
+}

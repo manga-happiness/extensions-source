@@ -1,0 +1,47 @@
+{
+  "data": [
+    {
+      "_id": "genre-21",
+      "name": "Genre item 21",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-22",
+      "name": "Genre item 22",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-23",
+      "name": "Genre item 23",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "total": 23,
+    "items": 3
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "data": {
+    "_id": "9007199254740993",
+    "name": "Detailed fixture",
+    "description": "Controlled detail response",
+    "poster": { "default_url": "https://images.example.test/detail.png" },
+    "genres": [{ "name": "Ação" }],
+    "chapters": [
+      {
+        "_id": "9223372036854775807",
+        "number": "12.5",
+        "name": "",
+        "iso_date": "2026-11-21T01:30:00.000Z",
+        "owners": [{ "name": "Group A" }, { "name": "Group B" }]
+      },
+      {
+        "_id": "chapter-two",
+        "number": "12",
+        "name": "A named chapter",
+        "iso_date": "2026-11-20T14:00:00-03:00",
+        "owners": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/pt/imperiodabritannia",
+  "extensionName": "Sagrado Império da Britannia",
+  "multisrc": "lib-multisrc/mangotheme",
+  "sources": [
+    {
+      "name": "Sagrado Império da Britannia",
+      "lang": "pt-BR",
+      "versionId": 1,
+      "explicitId": "7355004027880350247",
+      "baseUrl": "https://imperiodabritannia.net",
+      "sourceId": "7355004027880350247"
+    }
+  ]
+}

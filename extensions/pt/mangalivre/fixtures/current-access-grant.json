@@ -1,0 +1,31 @@
+{
+  "chapter": {
+    "id": "cap-908a6074-189",
+    "mangaId": "obra-c1f65a0b",
+    "number": "189",
+    "title": "",
+    "releaseDate": "Agora",
+    "timestamp": 1794756935735,
+    "pageCount": 12,
+    "pages": [
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_01.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_02.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_03.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_04.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_05.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_06.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_07.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_08.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_09.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_10.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_11.webp",
+      "https://cdn.toonlivre.net/obras/obra-c1f65a0b/189/2029963dbb7c_12.webp"
+    ]
+  },
+  "grant": {
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "expiresAt": 1795269382479,
+    "expiresMs": 90000
+  },
+  "verifiedUser": false
+}

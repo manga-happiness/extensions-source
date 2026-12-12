@@ -1,0 +1,15 @@
+{
+  "data": {
+    "hid": "abc12",
+    "slug": "synthetic-title",
+    "title": "Synthetic Title",
+    "type": "manhwa",
+    "status": "on_hiatus",
+    "poster": { "large": "https://static.mangafire.test/abc12-large.jpg" },
+    "synopsisHtml": "<p>First &amp; synthetic paragraph.</p><p>Second <b>line</b>.</p>",
+    "authors": [{ "title": "Author One" }],
+    "artists": [{ "title": "Artist One" }, { "title": "Artist Two" }],
+    "genres": [{ "title": "Action" }],
+    "themes": [{ "title": "Time Travel" }]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "posts": [
+    {
+      "id": 352,
+      "slug": "tog-urek-mazino",
+      "postTitle": "Synthetic Tower Side Story",
+      "postContent": "A synthetic description.",
+      "featuredImage": "https://storage.example.test/covers/352.webp",
+      "seriesType": "MANHWA",
+      "seriesStatus": "ONGOING",
+      "genres": [{ "id": 3, "name": "Fantasy" }]
+    },
+    {
+      "id": 600,
+      "slug": "hidden-novel",
+      "postTitle": "Hidden Novel",
+      "seriesType": "MANHWA"
+    }
+  ],
+  "totalCount": 2
+}

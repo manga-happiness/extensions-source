@@ -1,0 +1,15 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/pt/mangalivre",
+  "extensionName": "ToonLivre",
+  "sources": [
+    {
+      "name": "ToonLivre",
+      "lang": "pt-BR",
+      "versionId": 2,
+      "explicitId": "2834885536325274328",
+      "baseUrl": "https://toonlivre.net",
+      "sourceId": "2834885536325274328"
+    }
+  ]
+}

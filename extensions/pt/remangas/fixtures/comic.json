@@ -1,0 +1,10 @@
+{
+  "slug": "obra-fixture",
+  "title": "Obra Fixture",
+  "title_alt": ["Fixture Work"],
+  "synopsis": "Sinopse “controlada”.",
+  "cover": "https://cdn.example.test/covers/obra-fixture.webp",
+  "type": "manhwa",
+  "status": "ongoing",
+  "genres": [{ "name": "Ação", "slug": "acao" }]
+}

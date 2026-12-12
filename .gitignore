@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.build/
+*.tsbuildinfo
+.env*
+sessions/
+profiles/
+*.log
+.package-test-*/
+# Planning artifacts and their agent skills stay on the maintainer's disk.
+openspec/
+.agents/skills/openspec-*/
+.agents/skills/.openspec-target
+.claude/skills/openspec-*
+.catalog/

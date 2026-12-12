@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "image": "stories/fixture-story-two.jpg",
+      "releases": [],
+      "slug": "fixture-story-two",
+      "status": { "name": "Concluído" },
+      "synopsis": "<p>Resumo.</p>",
+      "title": "Fixture Story Two"
+    }
+  ],
+  "meta": { "current_page": 4, "last_page": 4 }
+}

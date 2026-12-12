@@ -1,0 +1,41 @@
+{
+  "posts": [
+    {
+      "id": 101,
+      "slug": "synthetic-comic",
+      "postTitle": "Synthetic Comic",
+      "postContent": "<p>First line.</p>\nSecond &amp; last line.",
+      "isNovel": false,
+      "featuredImage": "https://cdn.example.test/covers/101.webp",
+      "alternativeTitles": "Comic Alt",
+      "author": "Author A",
+      "artist": "",
+      "seriesType": "MANHWA",
+      "seriesStatus": "MASS_RELEASED",
+      "genres": [
+        { "id": 1, "name": "Action" },
+        { "id": 2, "name": "Manhwa" }
+      ]
+    },
+    {
+      "id": 501,
+      "slug": "synthetic-novel",
+      "postTitle": "Synthetic Novel",
+      "isNovel": true,
+      "seriesType": "MANHWA"
+    },
+    {
+      "id": 502,
+      "slug": "novel-listed-as-comic",
+      "postTitle": "Novel Listed As Comic",
+      "seriesType": "MANHUA"
+    },
+    {
+      "id": 503,
+      "slug": "novel-by-type",
+      "postTitle": "Novel By Type",
+      "seriesType": "novel"
+    }
+  ],
+  "totalCount": 40
+}

@@ -1,0 +1,7 @@
+{
+  "series": [
+    { "slug": "obra-fixture", "title": "Obra Fixture", "cover": "https://cdn.example.test/covers/obra-fixture.webp" },
+    { "slug": "segunda-fixture", "title": "Segunda Fixture", "cover": "" }
+  ],
+  "hasNextPage": true
+}

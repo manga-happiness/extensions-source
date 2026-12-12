@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "title": "Série Fixture",
+      "slug": "serie-fixture",
+      "coverUrl": "https://cdn.example.test/covers/serie-fixture.webp",
+      "author": "Autora A",
+      "artist": "",
+      "description": "Resumo controlado.",
+      "genre": ["fantasy", "romance"],
+      "status": "completed"
+    },
+    {
+      "title": "Outra Fixture",
+      "slug": "outra-fixture",
+      "coverUrl": null,
+      "genre": [],
+      "status": "SOMETHING"
+    }
+  ],
+  "pagination": { "hasNext": true }
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/en/topmanhuanet",
+  "extensionName": "TopManhua.net",
+  "multisrc": "lib-multisrc/madara",
+  "sources": [
+    {
+      "name": "TopManhua.net",
+      "lang": "en",
+      "versionId": 1,
+      "baseUrl": "https://topmanhua.net",
+      "sourceId": "6421630287504544593"
+    }
+  ]
+}

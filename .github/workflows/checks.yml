@@ -1,0 +1,141 @@
+name: Checks
+
+# Every push and pull request, Markdown included. Source checks cover only the affected sources: on master
+# the changes since the source commit of the last publication, elsewhere the changes since the merge-base
+# with master. The weekly run and a manual run check every source against the published catalog.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The pinned gitleaks build, verified by its published SHA-256; findings are redacted in the log.
+      - name: Secret scan
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 .
+      - uses: ./.github/actions/setup-sources
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run architecture:check
+      - name: Provenance, unique and stable IDs of every source
+        run: node scripts/provenance.mjs
+      - name: Script and import tooling tests
+        run: npm run test:scripts && npm run test:import
+      - run: npm run extractor -- --help
+      - name: Ensure checks did not rewrite tracked files
+        run: git diff --exit-code
+
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      count: ${{ steps.plan.outputs.count }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-sources
+      # Anonymous read of index.json and publication.json; works in pull requests from forks.
+      - name: Read the published catalog
+        run: node scripts/catalog.mjs fetch --catalog .catalog
+      - id: plan
+        name: Affected sources and batches
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            node scripts/affected.mjs --all --github-output
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/master ]; then
+            node scripts/affected.mjs --publication .catalog/publication.json --github-output
+          else
+            node scripts/affected.mjs --merge-base origin/master --github-output
+          fi
+
+  sources:
+    name: sources (batch ${{ matrix.batch }})
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-sources
+      - name: Types, tests and packages of the batch
+        env:
+          SOURCES: ${{ matrix.sources }}
+        run: node scripts/check-sources.mjs --sources "$SOURCES"
+      - name: Run every packaged source from its own bytes
+        run: node scripts/verify-packages.mjs
+      - name: Read the published catalog
+        run: node scripts/catalog.mjs fetch --catalog .catalog
+      # A published version must keep its bytes: a changed package needs `npm run version:bump`.
+      - name: Compare with the published catalog
+        run: node scripts/catalog.mjs publish --check --catalog .catalog --packages dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-inventory-${{ matrix.batch }}
+          path: dist/package-inventory.json
+          retention-days: 1
+      - name: Ensure checks did not rewrite tracked files
+        run: git diff --exit-code
+
+  # The same packages on Windows must have the same bytes as on Linux.
+  windows-packages:
+    needs: [plan, sources]
+    if: needs.plan.outputs.count != '0'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-sources
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-inventory-*
+          path: ${{ runner.temp }}/linux
+      - name: Package the affected sources and compare with Linux
+        shell: bash
+        run: |
+          node -e "const fs=require('fs');const files=process.argv.slice(1);fs.writeFileSync('.affected.json',JSON.stringify(files.flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8'))).map(e=>e.directory)))" "$RUNNER_TEMP"/linux/*/package-inventory.json
+          node scripts/package-sources.mjs --sources-file .affected.json --out dist
+          node scripts/compare-inventories.mjs Windows dist/package-inventory.json "$RUNNER_TEMP"/linux/*/package-inventory.json
+
+  # The one status to require: every job above passed or had nothing to check.
+  checks:
+    if: always()
+    needs: [static, plan, sources, windows-packages]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then exit 1; fi

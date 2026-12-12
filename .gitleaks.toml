@@ -1,0 +1,18 @@
+# Reviewed exceptions of the secret scan (`gitleaks git` in CI, `gitleaks dir` before a commit).
+# Every entry is one exact value that is public on purpose; add one only after reviewing it.
+title = "Manga Happiness sources secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "MangaFire request-signing constants, published by the site's own player script and adapted from Keiyoushi (src/all/mangafire)"
+regexes = ['''^0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA=$''', '''^AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ==$''', '''^DELOJgPsVaCcblDtTGMdHzM=$''']
+
+[[allowlists]]
+description = "Imperio da Britannia response key, shipped in the site's public JavaScript (src/pt/imperiodabritannia)"
+regexes = ['''^mangotoons_encryption_key_2025$''']
+
+[[allowlists]]
+description = "Synthetic image key of the MANGA Plus test fixture"
+regexes = ['''^0a1b2c3d4e5f$''']

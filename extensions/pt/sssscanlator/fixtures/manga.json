@@ -1,0 +1,16 @@
+{
+  "slug": "obra-fixture",
+  "title": "Obra Fixture",
+  "cover": "https://cdn.example.test/covers/obra-fixture.webp",
+  "description": "Sinopse “controlada” com acentuação.",
+  "author": "Autor A",
+  "artist": " ",
+  "status": "CANCELED",
+  "genres": ["Ação", "Fantasia"],
+  "chapters": [
+    { "id": "ch-0003", "number": 10.5, "title": "", "releaseAt": "2026-11-30T15:00:00.000Z" },
+    { "id": "ch-0002", "number": 2, "title": "Capítulo 2 - O retorno", "releaseAt": null, "releaseDate": "25/11/2026" },
+    { "id": "ch-0001", "number": 1.0, "releaseDate": "31/02/2026" },
+    { "id": "ch-dup", "number": 1, "title": "Repetido" }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "totalChapterCount": 3,
+  "post": {
+    "id": 352,
+    "slug": "tog-urek-mazino",
+    "postTitle": "Synthetic Tower Side Story",
+    "postContent": "A synthetic description.",
+    "seriesType": "MANHWA",
+    "seriesStatus": "ONGOING",
+    "genres": [{ "id": 3, "name": "Fantasy" }],
+    "chapters": [
+      {
+        "id": 21900,
+        "slug": "chapter-29",
+        "number": 29,
+        "createdAt": "2026-11-23T08:00:00.000Z",
+        "isLocked": true,
+        "price": 30,
+        "chapterPurchased": false
+      },
+      {
+        "id": 21853,
+        "slug": "chapter-28",
+        "number": 28,
+        "createdAt": "2026-11-16T08:00:00.000Z",
+        "price": 0
+      },
+      {
+        "id": 21760,
+        "slug": "chapter-27",
+        "number": 27,
+        "title": "Synthetic title",
+        "createdAt": "2026-11-09T08:00:00.000Z",
+        "price": 0
+      }
+    ]
+  }
+}

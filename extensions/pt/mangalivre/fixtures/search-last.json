@@ -1,0 +1,11 @@
+{
+  "mangas": [
+    {
+      "id": "manga-last",
+      "title": "Last result"
+    }
+  ],
+  "pagination": {
+    "hasNextPage": false
+  }
+}

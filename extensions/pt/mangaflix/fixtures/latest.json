@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "_id": "latest-one",
+      "name": "Latest fixture",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "latest-two",
+      "name": "Another update",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "name": "manga-happiness-sources",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "npm@12.2.2",
+  "engines": {
+    "node": "26.13.0",
+    "npm": "12.2.2"
+  },
+  "workspaces": [
+    "platforms/*/*/*",
+    "extensions/*/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "node scripts/check-sources.mjs && node scripts/provenance.mjs && npm run test:scripts && npm run test:import",
+    "lint": "eslint . && node scripts/actionlint.mjs",
+    "lint:fix": "eslint . --fix",
+    "format:check": "prettier . --check",
+    "format": "prettier . --write",
+    "codestyle:fix": "npm run format && npm run lint:fix && npm run format",
+    "architecture:check": "node scripts/architecture.mjs",
+    "package:sources": "node scripts/package-sources.mjs",
+    "packages:check": "npm run package:sources && node scripts/verify-packages.mjs",
+    "publish:local": "npm run package:sources && node scripts/publish.mjs",
+    "extractor": "manga-extractor",
+    "import:report": "node scripts/import-sources/backup-report.mjs",
+    "import:index": "node scripts/import-sources/upstream-index.mjs",
+    "import:plan": "node scripts/import-sources/import-plan.mjs",
+    "import:scaffold": "node scripts/import-sources/scaffold-port.mjs",
+    "test:import": "node --test scripts/import-sources/",
+    "check:sources": "node scripts/check-sources.mjs",
+    "test:scripts": "node --test scripts/affected.test.mjs scripts/catalog.test.mjs scripts/publish.test.mjs scripts/smoke.test.mjs scripts/version-bump.test.mjs",
+    "version:bump": "node scripts/version-bump.mjs",
+    "catalog:check": "node scripts/catalog.mjs fetch && node scripts/package-sources.mjs && node scripts/catalog.mjs publish --check",
+    "lint:workflows": "node scripts/actionlint.mjs"
+  },
+  "dependencies": {
+    "@manga-happiness/extractor-sdk": "file:vendor/manga-happiness-extractor-sdk-1.0.0-991e39e7a0160d98.tgz",
+    "@manga-happiness/extractor-testkit": "file:vendor/manga-happiness-extractor-testkit-1.0.0-1babd00a61b8c730.tgz",
+    "@manga-happiness/source-runtime": "file:vendor/manga-happiness-source-runtime-1.0.0-9384127cd08dd9e4.tgz"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "6.0.1",
+    "@types/node": "26.6.6",
+    "esbuild": "0.28.2",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

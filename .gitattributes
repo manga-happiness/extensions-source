@@ -1,0 +1,7 @@
+# Check out text files with LF on every platform (Windows runners default to core.autocrlf=true).
+# Prettier and the packaged license/notice bytes both depend on LF.
+* text=auto eol=lf
+
+# Published source packages and vendored tarballs are immutable bytes.
+*.tar.gz binary
+*.tgz binary

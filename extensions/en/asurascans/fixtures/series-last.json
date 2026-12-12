@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "public_url": "/comics/fixture-series-4-00000004",
+      "slug": "fixture-series-4",
+      "title": "Fixture Series 4",
+      "cover": "https://cdn.asurascans.com/covers/fixture-series-4.webp"
+    }
+  ],
+  "meta": {
+    "has_more": false
+  }
+}

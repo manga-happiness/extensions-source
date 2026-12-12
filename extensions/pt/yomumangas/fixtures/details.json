@@ -1,0 +1,20 @@
+{
+  "manga": {
+    "id": 87,
+    "slug": "fixture-work-one",
+    "title": "Fixture Work One",
+    "cover": "b2://covers/fixture-one.webp",
+    "status": "HIATUS",
+    "description": "Sinopse controlada da obra.",
+    "authors": ["Writer A", "Writer B"],
+    "artists": ["Artist A"],
+    "genres": [
+      { "id": 1, "name": "Ação" },
+      { "id": 2, "name": "Drama" }
+    ],
+    "tags": [
+      { "id": 7, "name": "Drama" },
+      { "id": 8, "name": "Regressão" }
+    ]
+  }
+}

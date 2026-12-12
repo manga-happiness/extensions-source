@@ -1,0 +1,11 @@
+{
+  "series": [
+    {
+      "title": "Busca Fixture",
+      "slug": "busca-fixture",
+      "coverUrl": "/uploads/busca-fixture.png",
+      "status": "hiatus"
+    }
+  ],
+  "pagination": { "hasNextPage": false }
+}

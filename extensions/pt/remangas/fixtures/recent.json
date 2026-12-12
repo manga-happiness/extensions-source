@@ -1,0 +1,9 @@
+{
+  "data": [
+    { "comic_slug": "obra-fixture", "comic_title": "Obra Fixture", "comic_cover": "https://cdn.example.test/covers/obra-fixture.webp" },
+    { "comic_slug": "obra-fixture", "comic_title": "Obra Fixture", "comic_cover": null },
+    { "comic_slug": "segunda-fixture", "comic_title": "Segunda Fixture" }
+  ],
+  "page": 2,
+  "total_pages": 2
+}

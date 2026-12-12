@@ -1,0 +1,12 @@
+{
+  "posts": [
+    {
+      "id": 102,
+      "slug": "another-comic",
+      "postTitle": "Another Comic",
+      "seriesType": "MANGA",
+      "seriesStatus": "DROPPED"
+    }
+  ],
+  "totalCount": 40
+}

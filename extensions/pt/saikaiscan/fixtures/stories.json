@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "artists": [],
+      "authors": [{ "name": "Writer A" }],
+      "genres": [{ "id": 1, "name": "Ação" }],
+      "image": "stories/fixture-story-one.jpg",
+      "releases": [],
+      "slug": "fixture-story-one",
+      "status": { "name": "Em Andamento" },
+      "synopsis": "<p>Primeiro parágrafo.</p><p>Segundo &amp; último.</p>",
+      "title": "Fixture Story One"
+    },
+    {
+      "image": "stories/fixture-story-two.jpg",
+      "slug": "fixture-story-two",
+      "synopsis": "",
+      "title": "Fixture Story Two"
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 2 }
+}

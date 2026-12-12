@@ -1,0 +1,15 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/pt/mangaonline",
+  "extensionName": "Manga Online",
+  "sources": [
+    {
+      "name": "Manga Online",
+      "lang": "pt-BR",
+      "versionId": 3,
+      "baseUrl": "https://mangaonline.love",
+      "sourceId": "2253598980094211710",
+      "previousIds": ["3930085636692943299", "7203957529449460928"]
+    }
+  ]
+}

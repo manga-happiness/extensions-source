@@ -1,0 +1,7 @@
+{
+  "data": [
+    { "name": "Ação", "slug": "acao" },
+    { "name": "Sem slug", "slug": "" },
+    { "name": "Romance", "slug": "romance" }
+  ]
+}

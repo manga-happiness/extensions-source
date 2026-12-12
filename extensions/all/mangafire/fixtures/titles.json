@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "hid": "abc12",
+      "slug": "synthetic-title",
+      "title": "Synthetic Title",
+      "poster": { "small": "https://static.mangafire.test/abc12-small.jpg", "medium": "https://static.mangafire.test/abc12-medium.jpg" }
+    },
+    { "hid": "def34", "title": "Second Synthetic Work" }
+  ],
+  "meta": { "lastPage": 3, "hasNext": true }
+}

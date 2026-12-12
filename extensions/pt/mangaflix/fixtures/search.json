@@ -1,0 +1,15 @@
+{
+  "data": {
+    "works": [
+      {
+        "_id": "9007199254740993",
+        "name": "Ação & Luta",
+        "description": "Synthetic controlled fixture",
+        "poster": {
+          "default_url": "https://images.example.test/cover.png"
+        },
+        "genres": ["genre-action", "genre-drama"]
+      }
+    ]
+  }
+}

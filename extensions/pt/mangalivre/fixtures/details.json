@@ -1,0 +1,23 @@
+{
+  "id": "9007199254740993",
+  "title": "Ação: História Ótima!",
+  "alternativeTitle": "Título alternativo",
+  "coverUrl": "https://cdn.toonlivre.net/cover/test.png",
+  "description": "Synthetic detail fixture",
+  "authors": ["Author"],
+  "artists": ["Artist"],
+  "genres": ["Ação", "Drama"],
+  "status": "ongoing",
+  "chapters": [
+    {
+      "id": "9223372036854775807",
+      "number": "12.5",
+      "timestamp": 1795219200000
+    },
+    {
+      "id": "chapter-two",
+      "number": "12",
+      "timestamp": 1795132800000
+    }
+  ]
+}

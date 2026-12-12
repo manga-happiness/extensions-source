@@ -1,0 +1,20 @@
+{
+  "comics": [
+    {
+      "slug": "obra-fixture",
+      "title": "Obra Fixture",
+      "title_alt": ["Fixture Work", " "],
+      "synopsis": "Sinopse “controlada”.",
+      "cover": "https://cdn.example.test/covers/obra-fixture.webp",
+      "type": "manhwa",
+      "status": "hiatus",
+      "genres": [
+        { "name": "Ação", "slug": "acao" },
+        { "name": "Drama", "slug": "drama" }
+      ]
+    },
+    { "slug": "segunda-fixture", "title": "Segunda Fixture" }
+  ],
+  "page": 1,
+  "total_pages": 3
+}

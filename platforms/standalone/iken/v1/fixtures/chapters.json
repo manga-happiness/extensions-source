@@ -1,0 +1,35 @@
+{
+  "post": {
+    "chapters": [
+      {
+        "id": 9004,
+        "slug": "chapter-3-5",
+        "number": "3.5",
+        "title": "Paid extra",
+        "createdAt": "2026-11-22T10:00:00.000Z",
+        "price": 50,
+        "chapterPurchased": false
+      },
+      {
+        "id": 9003,
+        "slug": "chapter-3",
+        "number": 3,
+        "title": "The Third",
+        "createdAt": "2026-11-21T12:30:00+02:00",
+        "isTimeLocked": false
+      },
+      {
+        "id": 9002,
+        "slug": "chapter-2",
+        "number": 2,
+        "createdAt": "2026-11-20T10:00:00.000Z"
+      },
+      {
+        "id": 9001,
+        "slug": "chapter-1",
+        "number": 1,
+        "createdAt": "not a date"
+      }
+    ]
+  }
+}

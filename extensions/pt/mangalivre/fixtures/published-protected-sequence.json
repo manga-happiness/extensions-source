@@ -1,0 +1,51 @@
+{
+  "access": {
+    "chapter": {
+      "id": "chapter-1",
+      "mangaId": "manga-one",
+      "number": "12",
+      "pageCount": 3,
+      "pages": []
+    },
+    "protectedPages": true,
+    "firstHandle": {
+      "token": "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+      "pageNumber": 1,
+      "pageCount": 3
+    }
+  },
+  "pages": [
+    {
+      "directImage": true,
+      "protectedEdge": true,
+      "imageUrl": "https://firstly-blessed-phoenix.edgecompute.app/reader/image/XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "pageNumber": 1,
+      "pageCount": 3,
+      "nextHandle": {
+        "token": "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+        "pageNumber": 2,
+        "pageCount": 3
+      }
+    },
+    {
+      "directImage": true,
+      "protectedEdge": true,
+      "imageUrl": "https://firstly-blessed-phoenix.edgecompute.app/reader/image/YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+      "pageNumber": 2,
+      "pageCount": 3,
+      "nextHandle": {
+        "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "pageNumber": 3,
+        "pageCount": 3
+      }
+    },
+    {
+      "directImage": true,
+      "protectedEdge": true,
+      "imageUrl": "https://firstly-blessed-phoenix.edgecompute.app/reader/image/WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+      "pageNumber": 3,
+      "pageCount": 3,
+      "nextHandle": null
+    }
+  ]
+}

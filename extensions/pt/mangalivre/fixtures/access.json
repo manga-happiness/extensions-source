@@ -1,0 +1,14 @@
+{
+  "chapter": {
+    "pages": [
+      "https://cdn.toonlivre.net/obras/9007199254740993/12.5/page_002.jpg",
+      "https://slightly-free-mayfly.edgecompute.app/image?url=https%3A%2F%2Fcdn.toonlivre.net%2Fobras%2F9007199254740993%2F12.5%2Fpage_001.jpg",
+      "https://cdn.toonlivre.net/obras/9007199254740993/12.5/page_002.jpg",
+      "https://cdn.toonlivre.net/obras/wrong-manga/12.5/page_003.jpg",
+      "https://cdn.toonlivre.net/obras/9007199254740993/13/page_003.jpg",
+      "https://cdn.toonlivre.net.evil.test/obras/9007199254740993/12.5/page_004.jpg",
+      "http://cdn.toonlivre.net/obras/9007199254740993/12.5/page_004.jpg",
+      "not a URL"
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/all/mangafire",
+  "extensionName": "MangaFire",
+  "sources": [
+    {
+      "name": "MangaFire",
+      "lang": "en",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "6084907896154116083"
+    },
+    {
+      "name": "MangaFire",
+      "lang": "es",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "8098539940032331958"
+    },
+    {
+      "name": "MangaFire",
+      "lang": "es-419",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "3849324770075062403"
+    },
+    {
+      "name": "MangaFire",
+      "lang": "fr",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "6228021941803932286"
+    },
+    {
+      "name": "MangaFire",
+      "lang": "ja",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "524110931382140732"
+    },
+    {
+      "name": "MangaFire",
+      "lang": "pt",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "758400875161895515"
+    },
+    {
+      "name": "MangaFire",
+      "lang": "pt-BR",
+      "versionId": 1,
+      "baseUrl": "https://mangafire.to",
+      "sourceId": "7842137233968841729"
+    }
+  ]
+}

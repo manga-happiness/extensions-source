@@ -1,0 +1,6 @@
+{
+  "data": {
+    "artists": ["Fixture Artist"],
+    "authors": ["Fixture Author", "Second Author"]
+  }
+}

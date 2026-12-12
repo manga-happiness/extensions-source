@@ -1,0 +1,5 @@
+{
+  "data": {
+    "images": [{ "default_url": "https://cdn.example.test/pages/002.png" }, { "default_url": "https://cdn.example.test/pages/001.png" }]
+  }
+}

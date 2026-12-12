@@ -1,0 +1,268 @@
+{
+  "data": [
+    {
+      "_id": "genre-1",
+      "name": "Genre item 1",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-2",
+      "name": "Genre item 2",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-3",
+      "name": "Genre item 3",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-4",
+      "name": "Genre item 4",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-5",
+      "name": "Genre item 5",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-6",
+      "name": "Genre item 6",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-7",
+      "name": "Genre item 7",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-8",
+      "name": "Genre item 8",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-9",
+      "name": "Genre item 9",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-10",
+      "name": "Genre item 10",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-11",
+      "name": "Genre item 11",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-12",
+      "name": "Genre item 12",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-13",
+      "name": "Genre item 13",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-14",
+      "name": "Genre item 14",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-15",
+      "name": "Genre item 15",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-16",
+      "name": "Genre item 16",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-17",
+      "name": "Genre item 17",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-18",
+      "name": "Genre item 18",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-19",
+      "name": "Genre item 19",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    },
+    {
+      "_id": "genre-20",
+      "name": "Genre item 20",
+      "description": "Synthetic controlled fixture",
+      "poster": {
+        "default_url": "https://images.example.test/cover.png"
+      },
+      "genres": [
+        {
+          "name": "Ação"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "total": 23,
+    "items": 20
+  }
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "sourceId": "pt.toonlivre",
+    "query": "controlled",
+    "expectedId": "9007199254740993",
+    "expectedCount": 24,
+    "responses": {
+      "/api/mangas/search": "extensions/pt/mangalivre/fixtures/search-first.json"
+    }
+  },
+  {
+    "sourceId": "pt.mangaflix",
+    "query": "controlled",
+    "expectedId": "9007199254740993",
+    "expectedCount": 1,
+    "responses": {
+      "/v1/search/mangas": "extensions/pt/mangaflix/fixtures/search.json",
+      "/v1/genres": "extensions/pt/mangaflix/fixtures/genres.json"
+    }
+  }
+]

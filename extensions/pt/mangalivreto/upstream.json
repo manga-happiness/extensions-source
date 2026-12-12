@@ -1,0 +1,15 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/pt/mangalivreto",
+  "extensionName": "Manga Livre.to",
+  "multisrc": "lib-multisrc/madara",
+  "sources": [
+    {
+      "name": "Manga Livre.to",
+      "lang": "pt-BR",
+      "versionId": 1,
+      "baseUrl": "https://mangalivre.to",
+      "sourceId": "1281902081932329042"
+    }
+  ]
+}

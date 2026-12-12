@@ -1,0 +1,70 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/all/mangaplus",
+  "extensionName": "MANGA Plus by SHUEISHA",
+  "sources": [
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "en",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "1998944621602463790"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "es",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "1286073245950890830"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "fr",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "7642759409549978864"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "id",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "932564577108614127"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "pt-BR",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "3444662672352788181"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "ru",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "3520485566708512181"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "th",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "6345211913721743017"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "vi",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "4696259977267090434"
+    },
+    {
+      "name": "MANGA Plus by SHUEISHA",
+      "lang": "de",
+      "versionId": 1,
+      "baseUrl": "https://mangaplus.shueisha.co.jp",
+      "sourceId": "1893513843840146580"
+    }
+  ]
+}

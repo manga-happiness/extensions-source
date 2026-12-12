@@ -1,0 +1,101 @@
+name: Publish
+
+# Publishes to manga-happiness/extensions the package versions the catalog does not have yet, after the
+# checks of the affected sources. Pushes that change only Markdown or other workflows do not run it.
+on:
+  push:
+    branches: [master]
+    paths:
+      - '**'
+      - '!**.md'
+      - '!.github/**'
+      - '.github/workflows/publish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One writer of the catalog at a time, shared with catalog-maintenance.yml; never cancelled halfway.
+concurrency:
+  group: catalog-write
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      count: ${{ steps.plan.outputs.count }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-sources
+      - name: Read the published catalog
+        run: node scripts/catalog.mjs fetch --catalog .catalog
+      # The changes since the source commit of the last publication, or every source without one.
+      - id: plan
+        name: Affected sources and batches
+        run: node scripts/affected.mjs --publication .catalog/publication.json --github-output
+      - name: Provenance, unique and stable IDs of every source
+        run: node scripts/provenance.mjs
+
+  checks:
+    name: checks (batch ${{ matrix.batch }})
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-sources
+      - name: Types, tests and packages of the batch
+        env:
+          SOURCES: ${{ matrix.sources }}
+        run: node scripts/check-sources.mjs --sources "$SOURCES"
+      - name: Run every packaged source from its own bytes
+        run: node scripts/verify-packages.mjs
+
+  publish:
+    needs: [plan, checks]
+    if: always() && needs.plan.result == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-sources
+      - name: Package the affected sources
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: |
+          node -e "require('fs').writeFileSync('.affected.json', JSON.stringify(JSON.parse(process.env.PLAN).sources))"
+          node scripts/package-sources.mjs --sources-file .affected.json --out dist
+      # A one-hour installation token of the happiness-bot App, limited to the catalog repository.
+      - id: token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.HAPPINESS_BOT_APP_ID }}
+          private-key: ${{ secrets.HAPPINESS_BOT_PRIVATE_KEY }}
+          owner: manga-happiness
+          repositories: extensions
+      # Shallow and sparse: only the index and publication.json are checked out, never the old packages.
+      - uses: actions/checkout@v4
+        with:
+          repository: manga-happiness/extensions
+          ref: master
+          token: ${{ steps.token.outputs.token }}
+          path: .catalog
+          fetch-depth: 1
+          sparse-checkout: |
+            /index.json
+            /publication.json
+          sparse-checkout-cone-mode: false
+      - name: Publish the new versions
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: node scripts/catalog.mjs publish --catalog .catalog --packages dist --source-commit "$SOURCE_COMMIT" --push

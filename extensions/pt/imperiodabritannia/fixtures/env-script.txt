@@ -1,0 +1,1 @@
+const e={apiUrl:`https://api.example.test/api`,apiToken:`synthetic-token-123`};export{e};

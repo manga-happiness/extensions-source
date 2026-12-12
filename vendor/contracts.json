@@ -1,0 +1,20 @@
+[
+  {
+    "name": "@manga-happiness/extractor-sdk",
+    "version": "1.0.0",
+    "file": "manga-happiness-extractor-sdk-1.0.0-991e39e7a0160d98.tgz",
+    "sha256": "991e39e7a0160d985ff82152fc6f2b485b384ba952da61a42b6652d55b8f1559"
+  },
+  {
+    "name": "@manga-happiness/source-runtime",
+    "version": "1.0.0",
+    "file": "manga-happiness-source-runtime-1.0.0-9384127cd08dd9e4.tgz",
+    "sha256": "9384127cd08dd9e4166f27fb6b736b24e0b45c314aeb6393e3e444fb99950d1d"
+  },
+  {
+    "name": "@manga-happiness/extractor-testkit",
+    "version": "1.0.0",
+    "file": "manga-happiness-extractor-testkit-1.0.0-1babd00a61b8c730.tgz",
+    "sha256": "1babd00a61b8c730cc73eb079d676b3683cd38d615bfe915c68f4a2112051c34"
+  }
+]

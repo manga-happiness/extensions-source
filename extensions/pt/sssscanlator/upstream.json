@@ -1,0 +1,15 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/pt/sssscanlator",
+  "extensionName": "Yomu Comics",
+  "sources": [
+    {
+      "name": "Yomu Comics",
+      "lang": "pt-BR",
+      "versionId": 1,
+      "explicitId": "1497838059713668619",
+      "baseUrl": "https://yomu.com.br",
+      "sourceId": "1497838059713668619"
+    }
+  ]
+}

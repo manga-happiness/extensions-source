@@ -1,0 +1,15 @@
+{
+  "medias": [
+    {
+      "id": 90,
+      "slug": "fixture-work-two",
+      "title": "Fixture Work Two",
+      "cover": "b2://covers/fixture-two.webp",
+      "status": "ONGOING",
+      "authors": [],
+      "artists": [],
+      "genres": [],
+      "tags": []
+    }
+  ]
+}

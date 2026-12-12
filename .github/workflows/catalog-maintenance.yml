@@ -1,0 +1,48 @@
+name: Catalog maintenance
+
+# Daily: deletes the packages that left the index more than 30 days ago. Manually, with `compact`: replaces
+# the catalog history with one commit of the current tree (paths and bytes stay); never automatic.
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+    inputs:
+      compact:
+        description: Compact the catalog history into one commit instead of the retention cleanup
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-write
+  cancel-in-progress: false
+
+jobs:
+  maintain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-sources
+      - id: token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.HAPPINESS_BOT_APP_ID }}
+          private-key: ${{ secrets.HAPPINESS_BOT_PRIVATE_KEY }}
+          owner: manga-happiness
+          repositories: extensions
+      - uses: actions/checkout@v4
+        with:
+          repository: manga-happiness/extensions
+          ref: master
+          token: ${{ steps.token.outputs.token }}
+          path: .catalog
+          fetch-depth: 1
+      - name: Remove packages past their retention
+        if: ${{ !inputs.compact }}
+        run: node scripts/catalog.mjs clean --catalog .catalog --push
+      - name: Compact the catalog history
+        if: ${{ inputs.compact }}
+        run: node scripts/catalog.mjs compact --catalog .catalog --push

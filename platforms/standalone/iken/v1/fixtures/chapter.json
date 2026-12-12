@@ -1,0 +1,12 @@
+{
+  "chapter": {
+    "images": [
+      { "url": "https://cdn.example.test/101/9003/page 02.webp", "order": 2 },
+      { "url": "https://cdn.example.test/101/9003/page 10.webp", "order": 1 },
+      { "url": "https://cdn.example.test/101/9003/page 01.webp" }
+    ],
+    "isPermanentlyLocked": false,
+    "isLockedByCoins": false,
+    "isShortLinkLocked": false
+  }
+}

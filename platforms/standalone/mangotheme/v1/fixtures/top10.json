@@ -1,0 +1,23 @@
+{
+  "sucesso": true,
+  "obras": [
+    {
+      "id": 101,
+      "nome": "Synthetic Work",
+      "nome_url": "synthetic-work",
+      "imagem": "/capas/101.webp",
+      "status_nome": "Ativo",
+      "tags": [
+        { "id": 1, "nome": " Ação " },
+        { "id": 2, "name": "Fantasia" }
+      ]
+    },
+    {
+      "id": "102",
+      "title": "Second Work",
+      "permalink": "https://mango.example.test/obra/second-work/",
+      "coverImage": "https://images.example.test/second.jpg",
+      "status_id": 3
+    }
+  ]
+}

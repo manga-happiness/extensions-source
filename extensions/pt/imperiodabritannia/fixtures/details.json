@@ -1,0 +1,17 @@
+{
+  "sucesso": true,
+  "obra": {
+    "id": 1625,
+    "nome": "Synthetic Zombie",
+    "slug": "mr-zombie",
+    "descricao": "Synthetic description.",
+    "imagem": "obras/1625/capa.webp",
+    "status_nome": "Em Andamento",
+    "formato_nome": "Manhwa",
+    "tags": [{ "id": 2, "nome": "Ação" }],
+    "capitulos": [
+      { "id": 1, "obra_id": 1625, "numero": 138, "criado_em": "2026-11-01T12:00:00.000Z" },
+      { "id": 2, "obra_id": 1625, "numero": 139, "criado_em": "2026-11-08T12:00:00.000Z" }
+    ]
+  }
+}

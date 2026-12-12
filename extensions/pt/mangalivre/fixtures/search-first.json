@@ -1,0 +1,110 @@
+{
+  "mangas": [
+    {
+      "id": "9007199254740993",
+      "title": "Ação: História Ótima!",
+      "alternativeTitle": "Título alternativo",
+      "coverUrl": "https://cdn.toonlivre.net/cover/test.png",
+      "description": "Synthetic detail fixture",
+      "authors": ["Author"],
+      "artists": ["Artist"],
+      "genres": ["Ação", "Drama"],
+      "status": "ongoing"
+    },
+    {
+      "id": "manga-0",
+      "title": "Controlled manga 0"
+    },
+    {
+      "id": "manga-1",
+      "title": "Controlled manga 1"
+    },
+    {
+      "id": "manga-2",
+      "title": "Controlled manga 2"
+    },
+    {
+      "id": "manga-3",
+      "title": "Controlled manga 3"
+    },
+    {
+      "id": "manga-4",
+      "title": "Controlled manga 4"
+    },
+    {
+      "id": "manga-5",
+      "title": "Controlled manga 5"
+    },
+    {
+      "id": "manga-6",
+      "title": "Controlled manga 6"
+    },
+    {
+      "id": "manga-7",
+      "title": "Controlled manga 7"
+    },
+    {
+      "id": "manga-8",
+      "title": "Controlled manga 8"
+    },
+    {
+      "id": "manga-9",
+      "title": "Controlled manga 9"
+    },
+    {
+      "id": "manga-10",
+      "title": "Controlled manga 10"
+    },
+    {
+      "id": "manga-11",
+      "title": "Controlled manga 11"
+    },
+    {
+      "id": "manga-12",
+      "title": "Controlled manga 12"
+    },
+    {
+      "id": "manga-13",
+      "title": "Controlled manga 13"
+    },
+    {
+      "id": "manga-14",
+      "title": "Controlled manga 14"
+    },
+    {
+      "id": "manga-15",
+      "title": "Controlled manga 15"
+    },
+    {
+      "id": "manga-16",
+      "title": "Controlled manga 16"
+    },
+    {
+      "id": "manga-17",
+      "title": "Controlled manga 17"
+    },
+    {
+      "id": "manga-18",
+      "title": "Controlled manga 18"
+    },
+    {
+      "id": "manga-19",
+      "title": "Controlled manga 19"
+    },
+    {
+      "id": "manga-20",
+      "title": "Controlled manga 20"
+    },
+    {
+      "id": "manga-21",
+      "title": "Controlled manga 21"
+    },
+    {
+      "id": "manga-22",
+      "title": "Controlled manga 22"
+    }
+  ],
+  "pagination": {
+    "hasNextPage": true
+  }
+}

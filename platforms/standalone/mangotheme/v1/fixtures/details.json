@@ -1,0 +1,17 @@
+{
+  "sucesso": true,
+  "obra": {
+    "id": 101,
+    "nome": "Synthetic Work",
+    "descricao": "A synthetic description.",
+    "imagem": "capas/101.webp",
+    "status_nome": "Hiato",
+    "tags": [{ "id": 3, "nome": "Drama" }],
+    "capitulos": [
+      { "id": 1, "obra_id": 101, "numero": 1, "criado_em": "2026-01-01T24:30:00.000Z" },
+      { "id": 2, "obra_id": 101, "numero": "10.5", "atualizado_em": "2026-02-01T10:00:00-03:00" },
+      { "id": 3, "obra_id": 101, "numero": "2.0", "criado_em": "not a date" },
+      { "id": 4, "obra_id": 101, "numero": "Extra" }
+    ]
+  }
+}

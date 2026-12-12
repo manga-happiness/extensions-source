@@ -1,0 +1,6 @@
+{
+  "pages": [
+    { "number": 2, "image_url": "https://cdn.example.test/obra-fixture/254/02.webp" },
+    { "number": 1, "image_url": "https://cdn.example.test/obra-fixture/254/01.webp" }
+  ]
+}

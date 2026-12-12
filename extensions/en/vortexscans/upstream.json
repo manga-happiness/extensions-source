@@ -1,0 +1,15 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/en/vortexscans",
+  "extensionName": "Vortex Scans",
+  "multisrc": "lib-multisrc/iken",
+  "sources": [
+    {
+      "name": "Vortex Scans",
+      "lang": "en",
+      "versionId": 1,
+      "baseUrl": "https://vortexscans.org",
+      "sourceId": "2559570015828016575"
+    }
+  ]
+}

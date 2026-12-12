@@ -1,0 +1,14 @@
+{
+  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "path": "src/en/asurascans",
+  "extensionName": "Asura Scans",
+  "sources": [
+    {
+      "name": "Asura Scans",
+      "lang": "en",
+      "versionId": 1,
+      "baseUrl": "https://asurascans.com",
+      "sourceId": "6247824327199706550"
+    }
+  ]
+}

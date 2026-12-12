@@ -1,0 +1,11 @@
+{
+  "capitulo": {
+    "obra_id": 101,
+    "numero": 10.5,
+    "paginas": [
+      { "numero": 2, "cdn_id": "/obras/101/10.5/2.webp" },
+      { "numero": 1, "url": "https://images.example.test/101/1.webp" },
+      { "numero": 3, "imagem": "  " }
+    ]
+  }
+}

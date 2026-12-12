@@ -1,0 +1,6 @@
+{
+  "genres": [
+    { "id": 2, "name": "Drama" },
+    { "id": 1, "name": "Ação" }
+  ]
+}

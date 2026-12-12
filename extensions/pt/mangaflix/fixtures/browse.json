@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "key": "banner",
+      "items": []
+    },
+    {
+      "key": "most-read",
+      "items": [
+        {
+          "_id": "popular-one",
+          "name": "Popular fixture",
+          "description": "Synthetic controlled fixture",
+          "poster": {
+            "default_url": "https://images.example.test/cover.png"
+          },
+          "genres": [
+            {
+              "name": "Ação"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
