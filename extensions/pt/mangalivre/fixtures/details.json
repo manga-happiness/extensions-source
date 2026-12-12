@@ -2,12 +2,16 @@
   "id": "9007199254740993",
   "title": "Ação: História Ótima!",
   "alternativeTitle": "Título alternativo",
+  "rating": 4.255,
+  "voteCount": 12,
+  "releaseYear": "2024",
   "coverUrl": "https://cdn.toonlivre.net/cover/test.png",
+  "type": "Manhwa",
   "description": "Synthetic detail fixture",
   "authors": ["Author"],
   "artists": ["Artist"],
-  "genres": ["Ação", "Drama"],
-  "status": "ongoing",
+  "genres": ["Ação", "Drama", "Manhwa"],
+  "status": "hiatus",
   "chapters": [
     {
       "id": "9223372036854775807",

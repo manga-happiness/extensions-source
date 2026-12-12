@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi MangaLivre.kt, Dto.kt and Filters.kt at
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript/SDK, explicit opaque references, validated pages,
-// independent update flags, shared session/browser recovery and ISO UTC dates.
+// independent update flags, shared session/browser recovery and ISO UTC dates;
+// the reader access keeps the browser collector instead of a Turnstile token helper,
+// a fixed Portuguese Accept-Language and no deep-link lookup (`getMangaByUrl`).
 import {
   createDefaultContext,
   defineSource,
   fetchImage,
   positivePage,
   readSourceJson,
-  resolveFilters,
   resolvePreferences,
   sourceIdText,
   SourceError,
@@ -31,10 +32,14 @@ import { contextScope, checkReaderScope, parseReaderAccess, readReaderJson, read
 import type { ReaderResult } from './reader-data.js';
 import { ReaderImages } from './reader-images.js';
 import { normalizeChapterImage } from './pages.js';
+import { mangaDescription } from './description.js';
+import { filterDefinitions, filterParameters, genreList, LATEST_SORT, POPULAR_SORT } from './filters.js';
 
 const SITE = 'https://toonlivre.net';
 const API = `${SITE}/api`;
+/** The site redirects requests without Portuguese; upstream derives the list from device locales, ensuring pt. */
 const LANGUAGE = 'pt-BR,en-US;q=0.9,en;q=0.8';
+const FILTER_DATA_TTL_MS = 300_000;
 
 interface ChapterDto {
   id: string;
@@ -46,49 +51,34 @@ interface MangaDto {
   id: string;
   title: string;
   coverUrl?: string | null;
+  type?: string | null;
   authors?: string[] | null;
   artists?: string[] | null;
   genres?: string[] | null;
   description?: string | null;
   alternativeTitle?: string | null;
+  rating?: number | null;
+  voteCount?: number | null;
+  releaseYear?: string | number | null;
   chapters?: ChapterDto[] | null;
   status?: string | null;
 }
 
-const filters: FilterDefinition[] = [
-  {
-    id: 'sortBy',
-    label: 'Ordem',
-    type: 'select',
-    defaultValue: 'popular',
-    choices: [
-      { value: 'popular', label: 'Mais Visualizados' },
-      { value: 'release', label: 'Lançamentos' },
-      { value: 'updated', label: 'Última Atualização' },
-      { value: 'rating', label: 'Melhor Avaliação' },
-      { value: 'title', label: 'A-Z' },
-    ],
-  },
-  {
-    id: 'sortOrder',
-    label: 'Direção',
-    type: 'select',
-    defaultValue: 'desc',
-    choices: [
-      { value: 'desc', label: 'Decrescente' },
-      { value: 'asc', label: 'Crescente' },
-    ],
-  },
-];
 const preferences: PreferenceDefinition[] = [
   {
     id: 'alternativeTitlePref',
     label: 'Título alternativo',
-    description: 'Usar títulos alternativos como principal quando disponíveis.',
+    description: 'Usa o título alternativo como principal quando disponível.',
     type: 'boolean',
     defaultValue: false,
   },
 ];
+const STATUSES: Record<string, Manga['status']> = {
+  ongoing: 'ongoing',
+  completed: 'completed',
+  hiatus: 'hiatus',
+  canceled: 'cancelled',
+};
 const slug = (title: string) =>
   title
     .normalize('NFD')
@@ -156,21 +146,34 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
       const id = sourceIdText(dto.id);
       const alternative = dto.alternativeTitle?.trim();
       const canonical = sourceIdText(dto.title, 'manga title');
-      const status = dto.status?.toLowerCase();
+      const title = settings.alternativeTitlePref === true && alternative ? alternative : canonical;
+      const type = dto.type?.trim();
+      // Upstream: the alternative and original titles minus the one shown, without blanks or repeats.
+      const alternateTitles = [...new Set([alternative, canonical.trim()])].filter(
+        (value): value is string => !!value && value !== title.trim(),
+      );
+      const description = mangaDescription({
+        rating: dto.rating,
+        voteCount: dto.voteCount,
+        type,
+        releaseYear: dto.releaseYear,
+        description: dto.description,
+        alternativeTitles: alternateTitles,
+      });
 
       return {
         sourceId: manifest.id,
         id,
-        title: settings.alternativeTitlePref === true && alternative ? alternative : canonical,
+        title,
         url: `${SITE}/${encodeURIComponent(id)}`,
         metadata: { mangaId: id, slug: id, canonicalTitle: canonical },
-        description: `${dto.description ?? ''}${alternative ? `\n\n\n Nome alternativo: ${alternative}\n` : ''}`,
-        ...(alternative ? { alternateTitles: [alternative] } : {}),
+        ...(description ? { description } : {}),
+        ...(alternateTitles.length ? { alternateTitles } : {}),
         ...(dto.coverUrl ? { coverUrl: dto.coverUrl } : {}),
         authors: dto.authors ?? [],
         artists: dto.artists ?? [],
-        genres: dto.genres ?? [],
-        status: status === 'ongoing' || status === 'completed' ? status : 'unknown',
+        genres: [...new Set([...(type ? [type] : []), ...(dto.genres ?? [])])],
+        status: STATUSES[dto.status?.toLowerCase() ?? ''] ?? 'unknown',
       };
     };
     const chapter = (dto: ChapterDto, parent: MangaDto): Chapter => {
@@ -196,16 +199,14 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
     const check = (reference: { sourceId: string }) => {
       if (reference.sourceId !== manifest.id) throw new SourceError('INVALID_ARGUMENT', 'Reference belongs to another source');
     };
-    const search = async (page: number, query: string, state: Record<string, unknown>, options?: OperationOptions): Promise<MangasPage> => {
+    const search = async (page: number, query: string, filters: [string, string][], options?: OperationOptions): Promise<MangasPage> => {
       positivePage(page);
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: '24',
-        sortBy: String(state.sortBy),
-        sortOrder: String(state.sortOrder),
-      });
+      const params = new URLSearchParams({ page: String(page), limit: '24' });
 
       if (query.trim()) params.set('q', query);
+
+      for (const [key, value] of filters) params.append(key, value);
+
       const result = await get<{ mangas: MangaDto[]; pagination: { hasNextPage: boolean } }>(`/mangas/search?${params}`, options);
 
       if (!Array.isArray(result.mangas) || typeof result.pagination?.hasNextPage !== 'boolean') {
@@ -214,21 +215,40 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
 
       return { items: result.mangas.map(manga), page, hasNextPage: result.pagination.hasNextPage };
     };
+    let genres: { values: string[]; loadedAt: number } | undefined;
+    let loadingGenres: Promise<string[]> | undefined;
+    const loadFilters = async (options?: OperationOptions): Promise<FilterDefinition[]> => {
+      if (genres && context.clock.now() - genres.loadedAt < FILTER_DATA_TTL_MS) {
+        return filterDefinitions(context.clock.now(), genres.values);
+      }
+
+      loadingGenres ??= get<unknown>('/mangas?lite=1&includeRecentChapters=0', options)
+        .then((value) => {
+          const values = genreList(value);
+
+          genres = { values, loadedAt: context.clock.now() };
+
+          return values;
+        })
+        .finally(() => {
+          loadingGenres = undefined;
+        });
+
+      return filterDefinitions(context.clock.now(), await loadingGenres);
+    };
 
     return {
       upstreamIdentity: toonLivreIdentity(SITE, slug),
       async getSearchManga(input, options) {
-        return search(input.page, input.query ?? '', resolveFilters(filters, input.filters), options);
+        return search(input.page, input.query ?? '', filterParameters(input.filters, context.clock.now()), options);
       },
       async getPopularManga(page, options) {
-        return search(page, '', { sortBy: 'popular', sortOrder: 'desc' }, options);
+        return search(page, '', filterParameters({ ...POPULAR_SORT }, context.clock.now()), options);
       },
       async getLatestUpdates(page, options) {
-        return search(page, '', { sortBy: 'updated', sortOrder: 'desc' }, options);
+        return search(page, '', filterParameters({ ...LATEST_SORT }, context.clock.now()), options);
       },
-      async getFilters() {
-        return structuredClone(filters);
-      },
+      getFilters: loadFilters,
       async getPreferences() {
         return structuredClone(preferences);
       },
@@ -322,10 +342,9 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
         }
 
         if (response.ok) return toPages(parseReaderAccess(result, reference, mangaId, chapterNumber, accessScope, context.clock.now()));
-        if (
-          (response.status === 403 && result.error === 'Reader verification required') ||
-          (response.status === 429 && result.error === 'Interactive verification already in progress')
-        ) {
+        // Upstream treats every 403 of the access POST as a Turnstile check; the browser collector lets the
+        // site's own reader pass it and observes the authorized access response.
+        if (response.status === 403 || (response.status === 429 && result.error === 'Interactive verification already in progress')) {
           return toPages(await collectReader(context, reference, mangaId, chapterNumber, scope(), options));
         }
 

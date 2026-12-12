@@ -1,20 +1,73 @@
 # ToonLivre port notes
 
 Reference: Keiyoushi `src/pt/mangalivre`, configured as ToonLivre, at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`, under Apache-2.0. Upstream source ID
-`2834885536325274328` remains text. Android Activity/WebView code is adapted to
-the shared TypeScript SDK browser capability, with file-level modification notes.
+`755aba3059995425eeab7353ea83990c944e5032`, under Apache-2.0 (first ported at
+`ef952a64df831c33c29c276d9c283b4cd7633ce1`). Upstream source ID
+`2834885536325274328` remains text and is unchanged. The reader collector and
+page validation keep code adapted from the earlier revision's Android
+Activity/WebView, on the shared TypeScript SDK browser capability, with
+file-level modification notes.
 
-Preserved behavior includes 24-item search pages, sort/direction, popular/latest,
-Accept-Language, alternative-title preference, details, canonical-title reader
-slug, opaque manga/chapter IDs, direct access POST, and the specific 403
-`Reader verification required` response.
+Preserved behavior includes 24-item search pages, the sort and checkbox filters,
+popular/latest, Accept-Language, alternative-title preference, details,
+canonical-title reader slug, opaque manga/chapter IDs and the direct access POST.
 
 The access POST includes the source `Origin` and chapter `Referer`, matching the
-published reader. Without `Origin`, the observed server returned 404; with it,
-the expected 403 verification response was reached. The specific 429
-`Interactive verification already in progress` uses the same shared reader
-intervention. Other 403/404/429 responses remain HTTP errors.
+published reader (upstream `Fetch.XHR.from(chapterUrl)`). Without `Origin`, the
+observed server returned 404; with it, the expected 403 verification response
+was reached. Like upstream, every JSON 403 of the access POST means the reader
+must pass verification; the specific 429 `Interactive verification already in
+progress` uses the same shared reader intervention. Other statuses, and a 403
+that is not JSON, remain HTTP errors.
+
+## Update to `755aba3059995425eeab7353ea83990c944e5032`
+
+Upstream restored the source (#21338) after removing it (#21283), replaced the
+reader WebView with Cloudflare Turnstile and added filters. Mapped as follows:
+
+- Reader access. Upstream posts `{mangaId, chapterId, turnstileToken}`: first
+  without a token, again under a mutex, then with a token from
+  `getTurnstileToken(chapterUrl, siteKey, action = "reader-chapter")`, a helper
+  that loads its own page with the Turnstile widget into a WebView. The SDK
+  `BrowserPage` can only navigate, observe resources and responses and list
+  image URLs; it cannot inject a widget page or read a token back, and no other
+  SDK capability solves Turnstile. Inventing one is out of scope, so the port
+  keeps its browser collector: it opens the real chapter page, the site's own
+  reader passes Turnstile and posts the access request with the token, and the
+  collector takes that authorized response (any request carrying the same
+  manga and chapter IDs, with or without a token). The direct POST body stays
+  `{mangaId, chapterId}`: upstream's `null` token is dropped by the app's JSON
+  settings (`explicitNulls = false`), so the wire request is the same. The
+  unconditional second POST is not ported; the shared intervention already
+  serializes concurrent readers, and no retry loop is started.
+- Catalog. Upstream's one sort over popular, release, updated, rating and title
+  stays the two selects `sortBy` and `sortOrder` that earlier versions
+  published, so kept search criteria still apply; the multi-selects `type`, `status`, `year` (this UTC year
+  and the ten before, from the injected clock) and `genres`, each sent as one
+  repeated parameter per selected value. Genres are fetched from
+  `/api/mangas?lite=1&includeRecentChapters=0`, flattened, deduplicated and
+  sorted, and kept for five minutes; searches accept any nonempty genre so they
+  never fetch the list. Latest is `updated` descending, as upstream's sort
+  index 2.
+- Details. Genres are the type followed by the genres, without repeats; status
+  adds hiatus and cancelled. The description follows upstream's builder: the
+  rating out of 5 with the vote count (left out when there are no votes), type
+  and release year, a separator, the synopsis and the alternative titles (the
+  alternative and original titles minus the one shown, also in
+  `alternateTitles`). The application shows descriptions as plain text, so the
+  port does not apply upstream's Markdown escaping or bold label, and an empty
+  result leaves the description out instead of sending an empty text.
+- Chapters already carried the textual number; the server's canonical chapter
+  number interprets it, as upstream's numeric `chapterNumber`.
+- Not ported: `getMangaByUrl` (deep links for `/read/<slug>/…`,
+  `/manga/…/<slug>` and `/<slug>`); the application has no deep-link entry, and
+  those site URLs are not backup URLs, so the offline identity is unchanged.
+- Accept-Language stays the fixed `pt-BR,en-US;q=0.9,en;q=0.8`. Upstream builds
+  it from the device locales and adds Portuguese because the site redirects
+  requests without it; a server has no reader device, and the fixed value is
+  what a Brazilian Portuguese device sends.
+- Upstream now uses the access page list as it comes; the port keeps its
+  CDN/chapter validation and ordering of the earlier revision.
 
 The legacy reader collector observes resources and DOM image URLs. It accepts direct CDN
 URLs or the known edgecompute proxy, requires HTTPS and the exact manga/chapter

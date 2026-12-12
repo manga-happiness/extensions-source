@@ -3,6 +3,8 @@
 // ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK browser capability, cancellation, explicit nonempty validation,
 // and operation-correlated data retention instead of Android Activity callbacks.
+// At 755aba3059995425eeab7353ea83990c944e5032 upstream uses the access page list as
+// it comes; the port keeps this CDN/chapter validation and ordering.
 import { SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, Page } from '@manga-happiness/extractor-sdk';
 import { manifest } from './manifest.js';

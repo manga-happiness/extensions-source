@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi MangaLivre.kt and Dto.kt (configured as ToonLivre) at
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
-// Changes: offline TypeScript conversion between upstream URLs and the port's textual references.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// Changes: offline TypeScript conversion between upstream URLs and the port's textual references;
+// the site URLs upstream `getMangaByUrl` accepts are not backup URLs and are not converted here.
 import type { LocalChapterMatch, UpstreamIdentity } from '@manga-happiness/extractor-sdk';
 
 const workUrl = /^\/?([^/\s?#]+)$/;

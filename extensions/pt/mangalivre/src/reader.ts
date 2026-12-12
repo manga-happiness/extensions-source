@@ -2,6 +2,9 @@
 // Adapted from ReaderVerificationActivity.java, Keiyoushi/Tachiyomi contributors,
 // ef952a64df831c33c29c276d9c283b4cd7633ce1. Changes: shared response metadata,
 // current canvas-reader manifests, scoped authorization and explicit cleanup.
+// Upstream removed this activity at 755aba3059995425eeab7353ea83990c944e5032 for a
+// Turnstile token helper the SDK has no counterpart for; the site's own reader passes
+// Turnstile in the browser and this collector observes its access response.
 import { SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, OperationOptions, SourceContext } from '@manga-happiness/extractor-sdk';
 import { normalizeChapterImage, normalizedPages } from './pages.js';

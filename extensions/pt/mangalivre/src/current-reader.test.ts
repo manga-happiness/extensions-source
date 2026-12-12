@@ -379,11 +379,20 @@ describe('current ToonLivre reader contract', () => {
     const page: BrowserPage = {
       async goto() {
         navigations++;
+        // The site's reader asks without a token, then passes Turnstile and asks again with it.
         responseObserver!({
           url: 'https://toonlivre.net/api/reader/chapter/access',
           requestUrl: 'https://toonlivre.net/api/reader/chapter/access',
           requestMethod: 'POST',
-          requestJson: { mangaId: 'manga-one', chapterId: 'chapter-1' },
+          requestJson: { mangaId: 'manga-one', chapterId: 'chapter-1', turnstileToken: null },
+          status: 403,
+          json: { error: 'Reader verification required' },
+        });
+        responseObserver!({
+          url: 'https://toonlivre.net/api/reader/chapter/access',
+          requestUrl: 'https://toonlivre.net/api/reader/chapter/access',
+          requestMethod: 'POST',
+          requestJson: { mangaId: 'manga-one', chapterId: 'chapter-1', turnstileToken: 'synthetic-turnstile-token' },
           status: 200,
           json: structuredClone(protectedFixture.access),
         });

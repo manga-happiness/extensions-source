@@ -82,10 +82,13 @@ describe('ToonLivre direct reader access', () => {
     expect(requests.at(-1)?.headers?.['Accept-Language']).toBe('pt-BR,en-US;q=0.9,en;q=0.8');
   });
 
-  it('recognizes only the specific reader verification status/message pairs', async () => {
-    await expect(fixture(403, { error: 'Reader verification required' }).source.getPageList(chapter)).rejects.toMatchObject({
-      code: 'READER_VERIFICATION_REQUIRED',
-    });
+  it('treats every JSON 403 and the specific 429 as reader verification, other errors as HTTP errors', async () => {
+    for (const error of ['Reader verification required', 'Turnstile verification failed', 'Interactive verification already in progress']) {
+      await expect(fixture(403, { error }).source.getPageList(chapter)).rejects.toMatchObject({
+        code: 'READER_VERIFICATION_REQUIRED',
+      });
+    }
+
     await expect(fixture(429, { error: 'Interactive verification already in progress' }).source.getPageList(chapter)).rejects.toMatchObject(
       { code: 'READER_VERIFICATION_REQUIRED' },
     );
@@ -95,17 +98,12 @@ describe('ToonLivre direct reader access', () => {
       [404, 'Reader verification required'],
       [429, 'Rate limit exceeded'],
       [429, 'Reader verification required'],
-      [403, 'Interactive verification already in progress'],
     ] as const) {
       await expect(fixture(status, { error }).source.getPageList(chapter)).rejects.toMatchObject({
         code: 'HTTP_ERROR',
       });
     }
 
-    await expect(fixture(403, { error: 'Forbidden' }).source.getPageList(chapter)).rejects.toMatchObject({
-      code: 'HTTP_ERROR',
-      message: 'Forbidden',
-    });
     await expect(fixture(500, { error: 'Reader verification required' }).source.getPageList(chapter)).rejects.toMatchObject({
       code: 'HTTP_ERROR',
     });
@@ -113,6 +111,17 @@ describe('ToonLivre direct reader access', () => {
       code: 'HTTP_ERROR',
       message: 'Temporarily unavailable',
     });
+    const html = createSource(
+      createDefaultContext({
+        http: {
+          async request() {
+            return new Response('<html>Forbidden</html>', { status: 403, headers: { 'content-type': 'text/html' } });
+          },
+        },
+      }),
+    );
+
+    await expect(html.getPageList(chapter)).rejects.toMatchObject({ code: 'HTTP_ERROR', details: { status: 403 } });
   });
 
   it('never treats empty or unrelated image lists as a completed chapter', async () => {
