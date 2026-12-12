@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../Filters.kt,
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions; each tri-state genre group becomes include/exclude multi-selects
 // and the content rating default comes from the source preferences.
 import type { Choice, FilterDefinition, JsonValue } from '@manga-happiness/extractor-sdk';

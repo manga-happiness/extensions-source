@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../MangaFire.kt,
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript per-language factories on the public SDK; VRF-signed `/api/` URLs built
 // before the shared transport, the captcha mapped to SDK browser verification, typed errors instead of
-// empty successes, selective update flags, cancellation, shared context quotas (2 requests per second),
-// preferences as SDK definitions (content rating as one switch per rating) and no automatic captcha solving.
+// empty successes, selective update flags, cancellation, shared context quotas (2 requests per second to
+// the site host only, image hosts unthrottled), preferences as SDK definitions (content rating as one switch
+// per rating) and no automatic captcha solving.
 import {
   createDefaultContext,
   defineSource,
@@ -36,6 +37,7 @@ import { mangaFireIdentity } from './identity.js';
 import { signedApiUrl } from './vrf.js';
 
 export const SITE = 'https://mangafire.to';
+const SITE_HOST = new URL(SITE).hostname;
 const LIMIT = '50';
 const CHAPTER_LIMIT = '200';
 const AUTHOR_CACHE_SIZE = 20;
@@ -68,7 +70,13 @@ export const PREFERENCES: PreferenceDefinition[] = [
     type: 'boolean',
     defaultValue: false,
   })),
-  { id: 'showAsVolumes', label: 'Prefer Volume Release', description: SUMMARY, type: 'boolean', defaultValue: false },
+  {
+    id: 'showAsVolumes',
+    label: 'Prefer Volume Release',
+    description: `Lists only the chapters collected in volumes. ${SUMMARY}`,
+    type: 'boolean',
+    defaultValue: false,
+  },
   { id: 'mergeChapters', label: 'Merge duplicate chapters', description: SUMMARY, type: 'boolean', defaultValue: false },
   {
     id: 'preferOfficial',
@@ -87,7 +95,8 @@ export const createMangaFireSource =
     provided = createDefaultContext(provided);
     const context: SourceContext = {
       ...provided,
-      http: provided.httpPolicies!.limit(provided.http, provided.clock, { requestsPerSecond: 2 }),
+      // Upstream `rateLimit(2) { it.host == baseUrlHost }`: image hosts are not throttled.
+      http: provided.httpPolicies!.limit(provided.http, provided.clock, { requestsPerSecond: 2, hosts: [SITE_HOST] }),
     };
     const langCode = langCodeOf(manifest.language);
 
@@ -210,33 +219,22 @@ export const createMangaFireSource =
 
         return [first, ...rest].flatMap((response) => response.items);
       };
+      /** Volumes of the source language when preferred, else (or without any) every chapter, merged when asked. */
       const fetchChapters = async (manga: Manga, options: OperationOptions): Promise<Chapter[]> => {
         const base = mangaBase(manga);
-        let displayVolumes = preferences.showAsVolumes === true;
-        const chapters: Chapter[] = [];
 
-        if (displayVolumes) {
+        if (preferences.showAsVolumes === true) {
           const volumes = itemsOf<VolumeDto>(
             await api<unknown>(`/api/titles/${hidOf(manga)}/volumes`, [], options, workPage(manga)),
             'volume list',
-          ).items;
+          ).items.filter((volume) => volume.language === langCode);
 
-          if (volumes.length) {
-            for (const volume of volumes) {
-              if (volume.language === langCode) chapters.push(toVolumeChapter(volume, manga, base));
-            }
-          } else {
-            displayVolumes = false;
-          }
+          if (volumes.length) return volumes.map((volume) => toVolumeChapter(volume, manga, base));
         }
 
-        if (!displayVolumes) {
-          chapters.push(...(await fetchAllChapters(manga, options)).map((chapter) => toChapter(chapter, manga, base, langCode)));
-        }
+        const chapters = (await fetchAllChapters(manga, options)).map((chapter) => toChapter(chapter, manga, base, langCode));
 
-        return !displayVolumes && preferences.mergeChapters === true
-          ? mergeChapters(chapters, preferences.preferOfficial === true)
-          : chapters;
+        return preferences.mergeChapters === true ? mergeChapters(chapters, preferences.preferOfficial === true) : chapters;
       };
 
       return {

@@ -1,7 +1,7 @@
 {
   "items": [
-    { "id": 501, "number": 2, "name": "Second synthetic volume", "chapterCount": 6, "language": "en" },
-    { "id": 502, "number": 1, "chapterCount": 5, "language": "en" },
-    { "id": 601, "number": 1, "chapterCount": 5, "language": "pt-br" }
+    { "id": 501, "number": 2, "name": "Second synthetic volume", "language": "en" },
+    { "id": 502, "number": 1, "language": "en" },
+    { "id": 601, "number": 1, "language": "pt-br" }
   ]
 }

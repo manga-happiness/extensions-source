@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../Dto.kt,
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript response types with explicit validation, SDK models with textual IDs and opaque
-// metadata, ISO UTC dates, and plain-text synopsis paragraphs read with the SDK HTML helpers.
+// metadata, ISO UTC dates, a plain-text description instead of `MarkdownDescription` (rating and year,
+// synopsis paragraphs read with the SDK HTML helpers, site links) and alternative titles as
+// `alternateTitles`; malformed optional extras are ignored instead of failing the details.
 import { htmlText, parseHtml, selectAll, sourceIdText, SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, Manga } from '@manga-happiness/extractor-sdk';
 
@@ -46,13 +48,19 @@ export interface MangaDetailsDto extends MangaDto {
   artists?: EntityDto[] | null;
   genres?: EntityDto[] | null;
   themes?: EntityDto[] | null;
+  demographics?: EntityDto[] | null;
+  year?: unknown;
+  rating?: unknown;
+  ratingCount?: unknown;
+  altTitles?: unknown;
+  /** An object of site links keyed by `mal`, `al`, `mu`, `md` or `mb`, or an empty array when the title has none. */
+  links?: unknown;
 }
 
 export interface VolumeDto {
   id: number;
   number: number;
   name?: string | null;
-  chapterCount: number;
   language: string;
 }
 
@@ -67,8 +75,6 @@ export interface ChapterDto {
 export interface PagesResponse {
   data: { pages: Array<{ url: string }> };
 }
-
-const CHAPTER_NUMBER = /(?<=\b(?:ch(?:\.|apter)?|ep(?:\.|isode)?)\s?)\d+(?:\.\d+)?/i;
 
 export function invalid(message: string): SourceError {
   return new SourceError('INVALID_RESPONSE', message);
@@ -137,6 +143,65 @@ const STATUS: Record<string, NonNullable<Manga['status']>> = {
   discontinued: 'cancelled',
 };
 
+/** The link names of upstream `LINK_NAMES`, in the order the API sends the keys. */
+const LINK_NAMES: Readonly<Record<string, string>> = {
+  mal: 'MyAnimeList',
+  al: 'AniList',
+  mu: 'MangaUpdates',
+  md: 'MangaDex',
+  mb: 'MangaBaka',
+};
+
+/** `BigDecimal(value).setScale(2, HALF_UP).stripTrailingZeros()` for the positive scores the API sends. */
+function ratingText(value: number): string {
+  return String(Number(`${Math.round(Number(`${value}e2`))}e-2`));
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The rating with its votes, only when someone voted, as upstream `rating(rating.takeIf { ratingCount > 0 })`. */
+function ratingLine(dto: MangaDetailsDto): string | undefined {
+  const { rating, ratingCount } = dto;
+
+  if (typeof rating !== 'number' || !Number.isFinite(rating)) return undefined;
+  if (typeof ratingCount !== 'number' || !Number.isSafeInteger(ratingCount) || ratingCount <= 0) return undefined;
+
+  return `Rating: ${ratingText(rating)}/10 (${ratingCount} ${ratingCount === 1 ? 'vote' : 'votes'})`;
+}
+
+/** Upstream `links`: known site links of the `links` object; an empty array (no links) or any other shape adds none. */
+function siteLinks(links: unknown): string[] {
+  if (!isRecord(links)) return [];
+
+  return Object.entries(links).flatMap(([key, url]) => {
+    const name = Object.hasOwn(LINK_NAMES, key) ? LINK_NAMES[key] : undefined;
+
+    return name && typeof url === 'string' && url.trim() ? [`- ${name}: ${url.trim()}`] : [];
+  });
+}
+
+/** Upstream `altTitles`: trimmed, without blanks and repeats. */
+export function alternateTitles(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+
+  return [...new Set(value.filter((title): title is string => typeof title === 'string').map((title) => title.trim()))].filter(Boolean);
+}
+
+/**
+ * Upstream `MarkdownDescription.Builder()` as plain text, in its order: the rating and year (one line each), the
+ * synopsis paragraphs, then the site links. Alternative titles go to `alternateTitles` instead.
+ */
+export function detailsDescription(dto: MangaDetailsDto): string {
+  const header = [ratingLine(dto), typeof dto.year === 'number' && Number.isSafeInteger(dto.year) ? `Year: ${dto.year}` : undefined].filter(
+    (line): line is string => line !== undefined,
+  );
+  const links = siteLinks(dto.links);
+
+  return [header.join('\n'), dto.synopsisHtml ? synopsis(dto.synopsisHtml) : '', links.length ? `Links:\n${links.join('\n')}` : '']
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 export function toMangaDetails(dto: MangaDetailsDto, sourceId: string, site: string): Manga {
   const titles = (entities: EntityDto[] | null | undefined) => (entities ?? []).map((entity) => sourceIdText(entity.title, 'entity title'));
   const authors = titles(dto.authors);
@@ -144,13 +209,16 @@ export function toMangaDetails(dto: MangaDetailsDto, sourceId: string, site: str
   const genres = [
     ...(dto.type ? [dto.type.charAt(0).toUpperCase() + dto.type.slice(1)] : []),
     ...titles(dto.genres),
+    ...titles(dto.demographics),
     ...titles(dto.themes),
   ];
-  const description = dto.synopsisHtml ? synopsis(dto.synopsisHtml) : '';
+  const description = detailsDescription(dto);
+  const alternates = alternateTitles(dto.altTitles);
 
   return {
     ...toManga(dto, sourceId, site),
     status: STATUS[dto.status?.toLowerCase() ?? ''] ?? 'unknown',
+    ...(alternates.length ? { alternateTitles: alternates } : {}),
     ...(authors.length ? { authors } : {}),
     ...(artists.length ? { artists } : {}),
     ...(genres.length ? { genres } : {}),
@@ -168,26 +236,24 @@ export function toVolumeChapter(dto: VolumeDto, manga: Manga, mangaUrl: string):
     mangaId: manga.id,
     name: `Vol. ${number}${dto.name?.trim() ? ` - ${dto.name}` : ''}`,
     number,
-    scanlator: `${finite(dto.chapterCount, 'chapter count')} chapters`,
     url: `${mangaUrl}/volume/${volumeId}`,
     metadata: { kind: 'volume', volumeId },
   };
 }
 
+/** `ChapterDto.toSChapter`: the site's number, `Ch. {number}` with the name after it, the type as scanlator. */
 export function toChapter(dto: ChapterDto, manga: Manga, mangaUrl: string, langCode: string): Chapter {
   const chapterId = integer(dto.id, 'chapter id');
-  const urlNumber = chapterNumberText(finite(dto.number, 'chapter number'));
-  const name = dto.name?.trim() ? dto.name : undefined;
-  const extracted = name ? CHAPTER_NUMBER.exec(name)?.[0] : undefined;
+  const number = chapterNumberText(finite(dto.number, 'chapter number'));
   const chapter: Chapter = {
     sourceId: manga.sourceId,
     id: chapterId,
     mangaId: manga.id,
-    name: !name ? `Ch. ${urlNumber}` : extracted ? name : `Ch. ${urlNumber} - ${name}`,
-    number: extracted ?? urlNumber,
-    scanlator: dto.type ?? 'Unknown',
-    url: `${mangaUrl}/${chapterId}-chapter-${urlNumber}-${langCode}`,
-    metadata: { kind: 'chapter', chapterId, urlNumber },
+    name: `Ch. ${number}${dto.name?.trim() ? ` - ${dto.name}` : ''}`,
+    number,
+    ...(typeof dto.type === 'string' && dto.type.trim() ? { scanlator: dto.type } : {}),
+    url: `${mangaUrl}/${chapterId}-chapter-${number}-${langCode}`,
+    metadata: { kind: 'chapter', chapterId, urlNumber: number },
   };
 
   if (dto.createdAt !== undefined && dto.createdAt !== null) {
@@ -200,9 +266,9 @@ export function toChapter(dto: ChapterDto, manga: Manga, mangaUrl: string, langC
   return chapter;
 }
 
-/** `mergeChapters`: one chapter per number, official or unofficial first as preferred, newest number first. */
+/** `mergeChapters`: one chapter per number, official (`type` "official") or unofficial first as preferred, newest number first. */
 export function mergeChapters(chapters: Chapter[], preferOfficial: boolean): Chapter[] {
-  const official = (chapter: Chapter) => chapter.scanlator?.toLowerCase() === 'official';
+  const official = (chapter: Chapter) => chapter.scanlator === 'official';
   const rank = (chapter: Chapter) => ((preferOfficial ? !official(chapter) : official(chapter)) ? 1 : 0);
   const seen = new Set<number>();
 

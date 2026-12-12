@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { signedApiUrl, signVrf, vrfInput } from './vrf.js';
 
 /**
- * Independent reference of `VrfSigner.sign` at ef952a64df831c33c29c276d9c283b4cd7633ce1, transcribed from the
+ * Independent reference of `VrfSigner.sign` at 755aba3059995425eeab7353ea83990c944e5032, transcribed from the
  * Kotlin: three stages `prev = table[(data[i] xor key[i % keySize] xor prev) and 0xFF]`, each starting at its
  * IV, then `Base64.URL_SAFE or NO_PADDING or NO_WRAP`. It uses Node's Buffer, which the source cannot.
  */

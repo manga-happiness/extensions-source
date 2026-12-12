@@ -12,6 +12,7 @@ import type {
 import titles from '../fixtures/titles.json' with { type: 'json' };
 import tags from '../fixtures/tags.json' with { type: 'json' };
 import details from '../fixtures/details.json' with { type: 'json' };
+import detailsWithoutLinks from '../fixtures/details-without-links.json' with { type: 'json' };
 import chaptersFirst from '../fixtures/chapters-page1.json' with { type: 'json' };
 import chaptersSecond from '../fixtures/chapters-page2.json' with { type: 'json' };
 import volumes from '../fixtures/volumes.json' with { type: 'json' };
@@ -243,6 +244,9 @@ describe('MangaFire catalogue port', () => {
       ['mergeChapters', false],
       ['preferOfficial', true],
     ]);
+    expect((await source.getPreferences()).find((preference) => preference.id === 'showAsVolumes')?.description).toBe(
+      'Lists only the chapters collected in volumes. Requires Chapter List Refresh to Apply',
+    );
     expect(() => harness({ preferences: { solveCaptcha: true }, route: () => undefined })).toThrow(SourceError);
   });
 });
@@ -275,15 +279,26 @@ describe('MangaFire details, chapters and pages', () => {
       status: 'hiatus',
       authors: ['Author One'],
       artists: ['Artist One', 'Artist Two'],
-      genres: ['Manhwa', 'Action', 'Time Travel'],
-      description: 'First & synthetic paragraph.\n\nSecond line.',
+      alternateTitles: ['Synthetic Alias', 'Second Alias'],
+      genres: ['Manhwa', 'Action', 'Seinen', 'Time Travel'],
+      description: [
+        'Rating: 8.13/10 (1234 votes)\nYear: 2021',
+        'First & synthetic paragraph.\n\nSecond line.',
+        [
+          'Links:',
+          '- MyAnimeList: https://myanimelist.test/manga/1',
+          '- AniList: https://anilist.test/manga/2',
+          '- MangaDex: https://mangadex.test/title/3',
+          '- MangaBaka: https://mangabaka.test/4',
+        ].join('\n'),
+      ].join('\n\n'),
     });
     expect(update.chapters).toEqual([
       {
         sourceId: 'en.mangafire',
         id: '9003',
         mangaId: 'abc12',
-        name: 'Chapter 12.5: Extra',
+        name: 'Ch. 12.5 - Chapter 99: Extra',
         number: '12.5',
         scanlator: 'official',
         url: `${SITE}/title/abc12-synthetic-title/9003-chapter-12.5-en`,
@@ -302,9 +317,10 @@ describe('MangaFire details, chapters and pages', () => {
         uploadedAt: '2023-07-22T04:26:40.000Z',
       },
       expect.objectContaining({ id: '9012', name: 'Ch. 12', number: '12', scanlator: 'official' }),
-      expect.objectContaining({ id: '9001', name: 'Ch. 11', number: '11', scanlator: 'Unknown' }),
+      expect.objectContaining({ id: '9001', name: 'Ch. 11', number: '11' }),
     ]);
     expect(update.chapters![3]).not.toHaveProperty('uploadedAt');
+    expect(update.chapters![3]).not.toHaveProperty('scanlator');
     expect(params(requests.find((request) => request.url.includes('/chapters?')))).toEqual([
       ['language', 'en'],
       ['limit', '200'],
@@ -312,6 +328,22 @@ describe('MangaFire details, chapters and pages', () => {
       ['page', '1'],
       ['sort', 'number'],
     ]);
+  });
+
+  it('reads details of a title without links or votes', async () => {
+    const { source } = harness({
+      route: (url) => (url.pathname === '/api/titles/abc12' ? Response.json(detailsWithoutLinks) : undefined),
+    });
+    const { manga } = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: false });
+
+    expect(manga).toEqual({
+      sourceId: 'en.mangafire',
+      id: 'abc12',
+      title: 'Synthetic Title',
+      url: `${SITE}/title/abc12`,
+      metadata: { hid: 'abc12' },
+      status: 'ongoing',
+    });
   });
 
   it('honours selective update flags', async () => {
@@ -353,12 +385,12 @@ describe('MangaFire details, chapters and pages', () => {
         mangaId: 'abc12',
         name: 'Vol. 2 - Second synthetic volume',
         number: '2',
-        scanlator: '6 chapters',
         url: `${SITE}/title/abc12-synthetic-title/volume/501`,
         metadata: { kind: 'volume', volumeId: '501' },
       },
-      expect.objectContaining({ id: 'volume-502', name: 'Vol. 1', scanlator: '5 chapters' }),
+      expect.objectContaining({ id: 'volume-502', name: 'Vol. 1', number: '1' }),
     ]);
+    expect(chapters!.some((chapter) => 'scanlator' in chapter)).toBe(false);
 
     const empty = harness({
       preferences: { showAsVolumes: true },
@@ -367,6 +399,22 @@ describe('MangaFire details, chapters and pages', () => {
     const fallback = await empty.source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true });
 
     expect(fallback.chapters!.map((chapter) => chapter.id)).toEqual(['9003', '9002', '9012', '9001']);
+
+    // Volumes only in other languages fall back to the chapters of the source language too.
+    const french = harness({ id: 'fr.mangafire', preferences: { showAsVolumes: true }, route: chapterRoute });
+    const other = await french.source.getMangaUpdate({
+      manga: work({ sourceId: 'fr.mangafire' }),
+      fetchDetails: false,
+      fetchChapters: true,
+    });
+
+    expect(other.chapters!.map((chapter) => chapter.id)).toEqual(['9003', '9002', '9012', '9001']);
+    expect(other.chapters![0]!.url).toBe(`${SITE}/title/abc12-synthetic-title/9003-chapter-12.5-fr`);
+    expect(french.requests.map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/titles/abc12/volumes',
+      '/api/titles/abc12/chapters',
+      '/api/titles/abc12/chapters',
+    ]);
   });
 
   it('reads pages of chapters and volumes and streams images with the site referer', async () => {
@@ -413,6 +461,33 @@ describe('MangaFire details, chapters and pages', () => {
     expect(requests.at(-1)!.headers?.Referer).toBe(`${SITE}/`);
     expect(requests.at(-1)!.url).toBe('https://images.mangafire.test/9003/1.jpg');
     await expect(source.getPageList({ ...chapter, id: 'chapter-abc' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
+  it('throttles only requests to the site host, like the host-scoped upstream rate limit', async () => {
+    let sleeps = 0;
+    const { source } = harness({
+      onSleep: () => sleeps++,
+      route: (url) => {
+        if (url.hostname === 'images.mangafire.test') {
+          return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 0xff, 0xd9]), {
+            headers: { 'content-type': 'image/jpeg' },
+          });
+        }
+
+        return chapterRoute(url);
+      },
+    });
+    const chapter = { sourceId: 'en.mangafire', id: '9003', mangaId: 'abc12', name: 'Ch. 12.5', url: `${SITE}/`, metadata: {} };
+    const list = await source.getPageList(chapter);
+
+    for (let round = 0; round < 3; round++) {
+      for (const page of list) await (await source.getImage(page)).cancel();
+    }
+
+    expect(sleeps).toBe(0);
+    await source.getPageList(chapter);
+    await source.getPageList(chapter);
+    expect(sleeps).toBeGreaterThan(0);
   });
 
   it('refuses a chapter without pages', async () => {

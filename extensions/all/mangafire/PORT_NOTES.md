@@ -1,7 +1,7 @@
 # MangaFire port notes
 
 Reference: Keiyoushi `src/all/mangafire` at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1` (extension version code 38), under
+`755aba3059995425eeab7353ea83990c944e5032` (extension version code 42), under
 Apache-2.0: `MangaFire.kt`, `Dto.kt`, `Filters.kt`, `VrfSigner.kt` and
 `ChallengeSolverInterceptor.kt`. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
@@ -19,13 +19,34 @@ ratings, search with keyword, author/artist lookup through `/api/tags` (an
 access-ordered cache of 20 names; an unknown author is an empty page, as
 upstream), every filter of `Filters.kt` (the tri-state genres become include and
 exclude multi-selects, a genre in both counts as included), details (posters
-large > medium > small, type plus genres and platforms, status, synopsis paragraphs
-as plain text), chapter lists of 200 per page fetched in full, the volume display
-preference with its fallback to chapters, duplicate merging with the official
-preference, and chapter or volume pages. Chapter names, numbers (the number in
-the name wins, as upstream), scanlator (`type`, else `Unknown`) and upload dates
-(ISO UTC) follow `Dto.kt`. Requests are limited to two per second through the
-shared context quotas, like `rateLimit(2)`.
+large > medium > small, type, genres, demographics and themes as genres, status,
+alternative titles, description), chapter lists of 200 per page fetched in full,
+the volume display preference (volumes of the source language only, falling back
+to chapters when none is in that language), duplicate merging with the official
+preference (a chapter is official when its `type` is exactly `official`), and
+chapter or volume pages. Chapters follow `Dto.kt`: the number is always the
+site's `number`, the name is `Ch. {number}` followed by ` - {name}` when the
+site has one, the scanlator is the chapter `type` only when present, and the
+upload date (ISO UTC) only when `createdAt` exists; volumes are `Vol. {number}`
+plus their name, without a scanlator. Requests to `mangafire.to` are limited to
+two per second through the shared context quotas (`hosts` scoped to the site
+host, like `rateLimit(2) { it.host == baseUrlHost }`); image CDN requests are not
+throttled.
+
+Description: upstream builds Markdown with `MarkdownDescription` (rating stars,
+year, synopsis, alternative names, links). The SDK description is plain text,
+so the port keeps the same order without Markdown: a first block with
+`Rating: {score}/10 ({votes} votes)` (score rounded half-up to two decimals,
+only when `ratingCount` is above zero, as upstream) and `Year: {year}` on their
+own lines, then the synopsis paragraphs, then `Links:` with one `- {site}: {url}`
+line per known key of the `links` object (`mal` MyAnimeList, `al` AniList, `mu`
+MangaUpdates, `md` MangaDex, `mb` MangaBaka, in the API's order; unknown keys and
+blank URLs are dropped). Stars are not reproduced, since they repeat the score.
+Alternative titles go to the SDK `alternateTitles` (trimmed, without blanks and
+repeats) instead of the description, so they are not duplicated. `links` is an
+empty array when a title has none (upstream #21439): any value other than an
+object adds no links, and malformed optional extras (year, rating, alternative
+titles, links) are ignored rather than failing the details.
 
 VRF: `VrfSigner.kt` is ported as pure TypeScript (`src/vrf.ts`, no Node
 built-ins): the path without `/api` and the decoded query sorted by key, with

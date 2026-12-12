@@ -10,6 +10,19 @@
     "authors": [{ "title": "Author One" }],
     "artists": [{ "title": "Artist One" }, { "title": "Artist Two" }],
     "genres": [{ "title": "Action" }],
-    "themes": [{ "title": "Time Travel" }]
+    "demographics": [{ "title": "Seinen" }],
+    "themes": [{ "title": "Time Travel" }],
+    "year": 2021,
+    "rating": 8.125,
+    "ratingCount": 1234,
+    "altTitles": [" Synthetic Alias ", "Second Alias", "", "Synthetic Alias"],
+    "links": {
+      "mal": "https://myanimelist.test/manga/1",
+      "xx": "https://unknown.test/1",
+      "al": "https://anilist.test/manga/2",
+      "mu": "   ",
+      "md": "https://mangadex.test/title/3",
+      "mb": "https://mangabaka.test/4"
+    }
   }
 }

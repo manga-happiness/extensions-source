@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../VrfSigner.kt,
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
 // Changes: pure TypeScript signer (no Android Base64 or OkHttp interceptor); the source builds each
 // `/api/` URL with its sorted query and `vrf` parameter before handing it to the SDK transport.
 

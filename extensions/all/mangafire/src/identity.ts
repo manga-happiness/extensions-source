@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi MangaFire.kt and Dto.kt (src/all/mangafire) at
-// ef952a64df831c33c29c276d9c283b4cd7633ce1, plus the older `/manga/{slug}.{hid}` form that backups
+// 755aba3059995425eeab7353ea83990c944e5032, plus the older `/manga/{slug}.{hid}` form that backups
 // keep and whose hid the pinned `getHid` still reads; Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between upstream work/chapter URLs and the port's textual references.
 import type { Chapter, LocalChapterMatch, Manga, UpstreamIdentity } from '@manga-happiness/extractor-sdk';

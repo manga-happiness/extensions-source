@@ -1,6 +1,6 @@
 {
   "items": [
-    { "id": 9003, "number": 12.5, "name": "Chapter 12.5: Extra", "createdAt": 1700000000, "type": "official" },
+    { "id": 9003, "number": 12.5, "name": "Chapter 99: Extra", "createdAt": 1700000000, "type": "official" },
     { "id": 9002, "number": 12, "name": "Synthetic arc", "createdAt": 1690000000, "type": "group-a" },
     { "id": 9012, "number": 12, "createdAt": 1690000100, "type": "official" }
   ],
