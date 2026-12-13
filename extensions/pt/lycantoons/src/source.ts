@@ -3,15 +3,14 @@
 // ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript port on the public SDK: shared 2 requests/second limit, typed errors instead of
 // empty results, validated slugs and image URLs, textual chapter numbers, UTC ISO dates and
-// cancellable transport and image streams; pages fetched as browser navigations and covers and images as
-// image loads, with the fetch metadata a browser sends for each.
+// cancellable transport and image streams; API calls, pages and images declared as fetches, navigations and
+// image loads, so the host sends the fetch metadata a browser sends for each.
 import {
   createDefaultContext,
   defineSource,
   fetchImage,
   inspectChallenge,
   positivePage,
-  readImageResponse,
   readSourceJson,
   resolveFilters,
   sourceIdText,
@@ -156,36 +155,8 @@ function chapter(dto: ChapterDto, slug: string, manifest: SourceManifest): Chapt
 
 /** Upstream `chapter_number`, `-1` when the label is not numeric. */
 const order = (value: Chapter) => (value.number ? Number(value.number) : -1);
-
-/** What a browser sends when it opens one of the site's pages: the only request the site serves its pages to. */
-const pageHeaders = {
-  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-  'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-  Referer: `${SITE}/`,
-  'Sec-Fetch-Site': 'same-origin',
-  'Sec-Fetch-Mode': 'navigate',
-  'Sec-Fetch-User': '?1',
-  'Sec-Fetch-Dest': 'document',
-  'Upgrade-Insecure-Requests': '1',
-};
-
-/**
- * What a page of the site sends when it shows an image at [url]: covers and chapter images come from
- * `cdn.lycantoons.com`, the same site, and the site refuses an image request without this fetch metadata.
- */
-function imageHeaders(url: string): Record<string, string> {
-  const site = new URL(SITE);
-  const target = new URL(url);
-  const sameSite = target.hostname === site.hostname || target.hostname.endsWith(`.${site.hostname}`);
-
-  return {
-    Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
-    Referer: `${SITE}/`,
-    'Sec-Fetch-Site': target.origin === site.origin ? 'same-origin' : sameSite ? 'same-site' : 'cross-site',
-    'Sec-Fetch-Mode': 'no-cors',
-    'Sec-Fetch-Dest': 'image',
-  };
-}
+/** The language a Brazilian reader's browser asks pages in; the site serves its pages only to such requests. */
+const LANGUAGE = 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7';
 
 export const createLycanToonsSource =
   (manifest: SourceManifest): SourceFactory =>
@@ -198,22 +169,16 @@ export const createLycanToonsSource =
 
     return defineSource(manifest, (context) => {
       /**
-       * The site refuses requests whose fetch metadata a browser would not send: API calls go as same-origin XHRs
-       * (the default here), pages as navigations ([pageHeaders]) and covers and images as image loads
-       * ([imageHeaders]).
+       * The site refuses requests whose fetch metadata a browser would not send, so every request says what it is for
+       * and the host sends that metadata: API calls are fetches from the site's pages (the default here), pages are
+       * navigations and images come from the SDK image helpers.
        */
       const request = async (input: HttpRequest, options: OperationOptions = {}): Promise<Response> => {
         const response = await inspectChallenge(
           await context.http.request({
+            destination: 'empty',
             ...input,
-            headers: {
-              Accept: '*/*',
-              Referer: `${SITE}/`,
-              'Sec-Fetch-Site': 'same-origin',
-              'Sec-Fetch-Mode': 'cors',
-              'Sec-Fetch-Dest': 'empty',
-              ...input.headers,
-            },
+            headers: { Referer: `${SITE}/`, ...input.headers },
             ...(options.signal ? { signal: options.signal } : {}),
           }),
           input.url,
@@ -233,7 +198,7 @@ export const createLycanToonsSource =
           input.url,
         );
       const nextData = async (url: string, keys: string[], options?: OperationOptions): Promise<JsonObject> => {
-        const response = await request({ url, headers: pageHeaders }, options);
+        const response = await request({ url, destination: 'document', headers: { 'Accept-Language': LANGUAGE } }, options);
         const contentType = response.headers.get('content-type') ?? '';
         const body = await response.text();
 
@@ -381,15 +346,8 @@ export const createLycanToonsSource =
 
           if (!url) throw new SourceError('INVALID_ARGUMENT', 'Lycan Toons image URL is invalid');
 
-          return fetchImage(context, page, options, async () => ({ url, headers: imageHeaders(url) }));
-        },
-        async getCover(work, options) {
-          check(work);
-          const url = httpUrl(work.coverUrl);
-
-          if (!url) throw new SourceError('COVER_NOT_FOUND', 'Lycan Toons work has no cover');
-
-          return readImageResponse(await request({ url, headers: imageHeaders(url) }, options), url);
+          // Loaded as the chapter page shows it; covers use the SDK's default, which does the same for the work page.
+          return fetchImage(context, page, options, async () => ({ url, headers: { Referer: `${SITE}/` } }));
         },
       };
     })(limited);

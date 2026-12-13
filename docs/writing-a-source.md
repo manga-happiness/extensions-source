@@ -22,6 +22,8 @@ An adaptation of a Keiyoushi extension also has `upstream.json`, `THIRD_PARTY_NO
 
 `createSource(context)` returns an object with the SDK methods (`getPopularManga`, `getSearchManga`, `getMangaUpdate`, `getPageList`, `getImage`, …) for the capabilities its manifest declares. Every request goes through `context.http`; the host owns the User-Agent, cookies, rate limits and challenge recovery, so a source never sets them. Parse HTML with the SDK helpers (`parseHtml`, `selectAll`, `selectFirst`, `htmlText`, `htmlAttribute`), keep IDs as strings and return images as streams with `fetchImage`. Fail with a typed SDK error instead of returning an empty result.
 
+Say what each request is for with `destination`: `'document'` to open a page, `'empty'` for an API call, `'image'` for an image (`fetchImage` and the default `getCover` already do), and `initiator` for the page that makes it when it is not the `Referer`. The host then sends the fetch metadata a browser sends (`Sec-Fetch-*`, `Upgrade-Insecure-Requests`, the browser `Accept`) and the `Referer` as a browser would, so a source never writes those headers. Sites behind Cloudflare often challenge a page fetched as an API call or refuse an image without image metadata.
+
 ## Tests
 
 Tests run against saved fixtures with an injected transport and clock, never against the site:

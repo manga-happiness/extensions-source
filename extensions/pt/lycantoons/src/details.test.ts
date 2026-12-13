@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultContext, parseChapter, serializeChapter } from '@manga-happiness/extractor-sdk';
-import type { Chapter, HttpRequest, Manga } from '@manga-happiness/extractor-sdk';
+import { createDefaultContext, DefaultHttpTransport, parseChapter, serializeChapter } from '@manga-happiness/extractor-sdk';
+import type { Chapter, HttpRequest, HttpWire, Manga } from '@manga-happiness/extractor-sdk';
 import chapterPage from '../fixtures/chapter.html?raw';
 import chapterRsc from '../fixtures/chapter.rsc?raw';
 import chaptersPage from '../fixtures/chapters.html?raw';
@@ -92,14 +92,9 @@ describe('Lycan Toons details, chapters, pages and images', () => {
     });
     expect(requests.map((request) => request.url)).toEqual(['https://lycantoons.com/series/serie-fixture']);
     // The site serves its pages only to what looks like a browser opening them.
-    expect(requests[0]!.headers).toMatchObject({
-      Accept: expect.stringMatching(/^text\/html,/),
-      'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-      'Sec-Fetch-Site': 'same-origin',
-      'Sec-Fetch-Mode': 'navigate',
-      'Sec-Fetch-User': '?1',
-      'Sec-Fetch-Dest': 'document',
-      'Upgrade-Insecure-Requests': '1',
+    expect(requests[0]).toMatchObject({
+      destination: 'document',
+      headers: { Referer: 'https://lycantoons.com/', 'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7' },
     });
   });
 
@@ -186,12 +181,11 @@ describe('Lycan Toons details, chapters, pages and images', () => {
 
     expect(image.contentType).toBe('image/png');
     expect(new Uint8Array(await new Response(image.body).arrayBuffer())).toEqual(png);
-    expect(requests.slice(0, -1).every((request) => request.headers?.['Sec-Fetch-Dest'] !== 'image')).toBe(true);
-    expect(requests.at(-1)?.headers).toMatchObject({
-      Referer: 'https://lycantoons.com/',
-      'Sec-Fetch-Site': 'cross-site',
-      'Sec-Fetch-Mode': 'no-cors',
-      'Sec-Fetch-Dest': 'image',
+    expect(requests.slice(0, -1).map((request) => request.destination)).toEqual(['document', 'empty']);
+    expect(requests.at(-1)).toMatchObject({
+      destination: 'image',
+      initiator: chapter.url,
+      headers: { Referer: 'https://lycantoons.com/' },
     });
 
     const challenged = fixture({
@@ -210,12 +204,8 @@ describe('Lycan Toons details, chapters, pages and images', () => {
     expect(new Uint8Array(await new Response(cover.body).arrayBuffer())).toEqual(png);
     expect(requests.at(-1)).toMatchObject({
       url: 'https://cdn.lycantoons.com/covers/serie-fixture.png',
-      headers: {
-        Referer: 'https://lycantoons.com/',
-        'Sec-Fetch-Site': 'same-site',
-        'Sec-Fetch-Mode': 'no-cors',
-        'Sec-Fetch-Dest': 'image',
-      },
+      destination: 'image',
+      initiator: manga.url,
     });
     await expect(source.getCover({ ...manga, coverUrl: undefined })).rejects.toMatchObject({ code: 'COVER_NOT_FOUND' });
     await expect(
@@ -226,5 +216,38 @@ describe('Lycan Toons details, chapters, pages and images', () => {
         coverUrl: 'https://cdn.lycantoons.com/covers/serie-fixture.png',
       }),
     ).rejects.toMatchObject({ code: 'CHALLENGE' });
+  });
+
+  it('reaches the site with the fetch metadata a browser sends, through the host transport', async () => {
+    const sent: { url: string; headers: Headers }[] = [];
+    const wire: HttpWire = {
+      async send(exchange) {
+        sent.push({ url: exchange.url.href, headers: new Headers(exchange.headers) });
+
+        if (exchange.url.hostname === 'cdn.lycantoons.com') return new Response(png, { headers: { 'content-type': 'image/png' } });
+
+        return html(seriesPage);
+      },
+      async close() {},
+    };
+    const source = createSource(
+      createDefaultContext({ clock: advancingClock(), http: new DefaultHttpTransport({ wire, requestsPerSecond: 1000 }) }),
+    );
+    const metadata = (url: string) => {
+      const headers = sent.find((entry) => entry.url === url)!.headers;
+
+      return ['sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer'].map((name) => headers.get(name));
+    };
+
+    await source.getMangaUpdate({ manga, fetchDetails: true, fetchChapters: false });
+    await (await source.getCover({ ...manga, coverUrl: 'https://cdn.lycantoons.com/covers/serie-fixture.png' })).body.cancel();
+
+    expect(metadata(manga.url)).toEqual(['same-origin', 'navigate', 'document', 'https://lycantoons.com/']);
+    expect(metadata('https://cdn.lycantoons.com/covers/serie-fixture.png')).toEqual([
+      'same-site',
+      'no-cors',
+      'image',
+      'https://lycantoons.com/',
+    ]);
   });
 });

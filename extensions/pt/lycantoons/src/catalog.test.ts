@@ -67,7 +67,11 @@ describe('Lycan Toons catalogue port', () => {
       },
     ]);
     expect(requests[0]).toMatchObject({ url: 'https://lycantoons.com/api/metrics/popular?limit=20&page=2' });
-    expect(requests[0]!.headers).toMatchObject({ 'Sec-Fetch-Site': 'same-origin', Accept: 'application/json, text/plain, */*' });
+    // An API call is a fetch from the site's pages; the host sends its fetch metadata.
+    expect(requests[0]).toMatchObject({
+      destination: 'empty',
+      headers: { Referer: 'https://lycantoons.com/', Accept: 'application/json, text/plain, */*' },
+    });
   });
 
   it('reads the recently updated metric for latest updates', async () => {

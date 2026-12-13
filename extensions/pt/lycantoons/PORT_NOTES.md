@@ -20,14 +20,13 @@ Port:
   serializer-inferred predicate, each call names the required keys (`title` and
   `slug`; `capitulos`; `capituloId`) and validates the match.
 - Every request goes through one shared 2 requests/second limit (upstream
-  `rateLimit(2)` on the whole client) and carries the fetch metadata a browser
-  sends for it, which the site requires: API calls as same-origin XHRs, the
-  `/series` pages as navigations (document `Accept`, `Accept-Language`,
-  `Sec-Fetch-Mode: navigate`, `Sec-Fetch-User`, `Upgrade-Insecure-Requests`),
-  and covers and chapter images from `cdn.lycantoons.com` as image loads
-  (`Sec-Fetch-Dest: image`, `Sec-Fetch-Mode: no-cors`, same-site). The site
-  challenges a page fetched as an XHR and refuses an image without that
-  metadata. Covers use the source's own `getCover` for the same reason.
+  `rateLimit(2)` on the whole client) and declares what it is for, so the host
+  sends the fetch metadata a browser sends, which the site requires: API calls
+  as fetches from the site's pages, the `/series` pages as navigations (with a
+  Brazilian `Accept-Language`), and covers (the SDK's default `getCover`) and
+  chapter images from `cdn.lycantoons.com` as image loads. The site challenges
+  a page fetched as an API call and refuses an image without image metadata.
+  This needs a host whose SDK supports `HttpRequest.destination`.
 - Popular and latest read `/api/metrics/popular` and
   `/api/metrics/recently-updated` (20 per page, `pagination.hasNext`). Search
   posts the upstream JSON body to `/api/series`; a query equal to a tag label
