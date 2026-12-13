@@ -52,7 +52,10 @@ function fixture(options: { reader?: Response; series?: Response; image?: Respon
           requests.push(input);
           const url = new URL(input.url);
 
-          if (url.hostname === 'cdn.example.test') return options.image ?? new Response(png, { headers: { 'content-type': 'image/png' } });
+          if (url.hostname === 'cdn.example.test' || url.hostname === 'cdn.lycantoons.com') {
+            return options.image ?? new Response(png, { headers: { 'content-type': 'image/png' } });
+          }
+
           if (url.pathname === '/series/serie-fixture') return options.series ?? html(seriesPage);
           if (url.pathname === '/series/serie-fixture/1') return html(chaptersPage);
           if (url.pathname === '/series/serie-fixture/280') return options.reader ?? html(chapterPage);
@@ -88,7 +91,16 @@ describe('Lycan Toons details, chapters, pages and images', () => {
       genres: ['Ação', 'Vida escolar', 'custom_tag'],
     });
     expect(requests.map((request) => request.url)).toEqual(['https://lycantoons.com/series/serie-fixture']);
-    expect(requests[0]!.headers).toMatchObject({ 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors' });
+    // The site serves its pages only to what looks like a browser opening them.
+    expect(requests[0]!.headers).toMatchObject({
+      Accept: expect.stringMatching(/^text\/html,/),
+      'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-User': '?1',
+      'Sec-Fetch-Dest': 'document',
+      'Upgrade-Insecure-Requests': '1',
+    });
   });
 
   it('lists unique chapters from the first reader page, highest number first', async () => {
@@ -174,7 +186,13 @@ describe('Lycan Toons details, chapters, pages and images', () => {
 
     expect(image.contentType).toBe('image/png');
     expect(new Uint8Array(await new Response(image.body).arrayBuffer())).toEqual(png);
-    expect(requests.at(-1)?.headers).toMatchObject({ Referer: 'https://lycantoons.com/', 'Sec-Fetch-Site': 'same-origin' });
+    expect(requests.slice(0, -1).every((request) => request.headers?.['Sec-Fetch-Dest'] !== 'image')).toBe(true);
+    expect(requests.at(-1)?.headers).toMatchObject({
+      Referer: 'https://lycantoons.com/',
+      'Sec-Fetch-Site': 'cross-site',
+      'Sec-Fetch-Mode': 'no-cors',
+      'Sec-Fetch-Dest': 'image',
+    });
 
     const challenged = fixture({
       image: new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/jpeg' } }),
@@ -182,5 +200,31 @@ describe('Lycan Toons details, chapters, pages and images', () => {
 
     await expect(challenged.source.getImage(page!)).rejects.toMatchObject({ code: 'CHALLENGE' });
     await expect(source.getImage({ ...page!, imageUrl: 'javascript:alert(1)' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
+  it('loads covers from the site CDN as a page of the site shows them', async () => {
+    const { source, requests } = fixture();
+    const cover = await source.getCover({ ...manga, coverUrl: 'https://cdn.lycantoons.com/covers/serie-fixture.png' });
+
+    expect(cover.contentType).toBe('image/png');
+    expect(new Uint8Array(await new Response(cover.body).arrayBuffer())).toEqual(png);
+    expect(requests.at(-1)).toMatchObject({
+      url: 'https://cdn.lycantoons.com/covers/serie-fixture.png',
+      headers: {
+        Referer: 'https://lycantoons.com/',
+        'Sec-Fetch-Site': 'same-site',
+        'Sec-Fetch-Mode': 'no-cors',
+        'Sec-Fetch-Dest': 'image',
+      },
+    });
+    await expect(source.getCover({ ...manga, coverUrl: undefined })).rejects.toMatchObject({ code: 'COVER_NOT_FOUND' });
+    await expect(
+      fixture({
+        image: new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/png' } }),
+      }).source.getCover({
+        ...manga,
+        coverUrl: 'https://cdn.lycantoons.com/covers/serie-fixture.png',
+      }),
+    ).rejects.toMatchObject({ code: 'CHALLENGE' });
   });
 });
