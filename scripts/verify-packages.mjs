@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createDefaultContext, parseSourcePackageDeclaration } from '@manga-happiness/extractor-sdk';
-import { invokeSource, loadSource } from '@manga-happiness/extractor-testkit';
+import { createDefaultContext, parseSourcePackageDeclaration, selectPackageSource } from '@manga-happiness/extractor-sdk';
+import { invokeSource } from '@manga-happiness/extractor-testkit';
+import { minimumSdk } from './architecture-rules.mjs';
 import { readSourceArchive } from './archive.mjs';
 import { loadSourceEntries } from './sources.mjs';
 
@@ -131,6 +132,9 @@ for (const offer of inventory) {
 
     // Every source of the package runs from the same extracted bytes, selected by its ID.
     for (const manifest of manifests) {
+      assert.equal(manifest.minimumSdk, minimumSdk);
+      const entrypoint = await import(pathToFileURL(resolve(directory, manifest.entrypoint)).href);
+      const packaged = selectPackageSource(entrypoint, manifest);
       const check = await controlled(manifest.id);
       const context = createDefaultContext({
         // The SDK request gate waits until the clock reaches the next start, so sleeping advances time.
@@ -146,7 +150,7 @@ for (const offer of inventory) {
         })(),
         http: { request: async (input) => check.respond(new URL(input.url)) },
       });
-      const source = await loadSource(resolve(directory, manifest.entrypoint), context, 'createSource', manifest.id);
+      const source = packaged.createSource(context);
 
       assert.deepEqual(source.manifest, manifest);
       const result = await invokeSource(source, 'getSearchManga', { page: 1, query: check.query });

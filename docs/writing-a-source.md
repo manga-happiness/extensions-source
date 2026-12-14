@@ -56,4 +56,6 @@ node scripts/smoke-source.mjs --source pt.example --runtime-config .build/runtim
 
 Every source starts at `1.0.0`. A published version never changes its bytes, so any change that alters the package (the bundled code, its platform, the manifest, the notices) needs a new version in `src/manifest.ts`. `npm run version:bump` compares the changed sources with the published catalog and raises the patch of each package whose bytes would differ. The checks fail when a published version would change.
 
+The root `package.json` pins the three contracts to the same exact npm version. The packager uses the SDK version without its prerelease suffix as `minimumSdk` in the source declaration and bundle. For example, pinning `1.1.0-edge.26` requires a runner with SDK `1.1.0` or newer.
+
 A source ID that was published never disappears or changes. To remove a source on purpose, list its ID in `retired-sources.json` with the reason; a retired ID is never used again.

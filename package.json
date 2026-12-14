@@ -38,9 +38,9 @@
     "lint:workflows": "node scripts/actionlint.mjs"
   },
   "dependencies": {
-    "@manga-happiness/extractor-sdk": "file:vendor/manga-happiness-extractor-sdk-1.0.0-07c20e2b57dac15c.tgz",
-    "@manga-happiness/extractor-testkit": "file:vendor/manga-happiness-extractor-testkit-1.0.0-47d5479c65ea4d73.tgz",
-    "@manga-happiness/source-runtime": "file:vendor/manga-happiness-source-runtime-1.0.0-5c4f9a6b9851432b.tgz"
+    "@manga-happiness/extractor-sdk": "1.1.0-edge.26",
+    "@manga-happiness/extractor-testkit": "1.1.0-edge.26",
+    "@manga-happiness/source-runtime": "1.1.0-edge.26"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

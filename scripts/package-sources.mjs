@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { sourceArchive } from './archive.mjs';
 import { build } from 'esbuild';
 import { parseSourceManifest, parseSourcePackageDeclaration } from '@manga-happiness/extractor-sdk';
+import { minimumSdk } from './architecture-rules.mjs';
 import { loadSourcePackages, packageBundleEntry, platformsFromSource } from './sources.mjs';
 
 // Every source by default; `--sources "a b"` or `--sources-file <JSON list>` packages only those workspaces.
@@ -17,17 +18,18 @@ const selected = values['sources-file']
   ? JSON.parse(await readFile(values['sources-file'], 'utf8'))
   : values.sources?.split(/\s+/).filter(Boolean);
 const inventory = [];
+const manifestFields = { entrypoint: 'index.mjs', minimumSdk };
 
 for (const sourcePackage of await loadSourcePackages(selected)) {
   const source = resolve(sourcePackage.directory);
-  const manifests = sourcePackage.entries.map((entry) => parseSourceManifest({ ...entry.manifest, entrypoint: 'index.mjs' }));
+  const manifests = sourcePackage.entries.map((entry) => parseSourceManifest({ ...entry.manifest, ...manifestFields }));
   // An original package (no source declares an upstream) carries only the MIT LICENSE; an adaptation
   // also carries its notices, port notes and the license texts they cite.
   const original = manifests.every((manifest) => !manifest.upstream);
 
   assert.ok(original || manifests.every((manifest) => manifest.upstream), `${sourcePackage.directory}: mixed original and adapted sources`);
   const result = await build({
-    ...packageBundleEntry(sourcePackage),
+    ...packageBundleEntry(sourcePackage, manifestFields),
     outfile: 'index.mjs',
     bundle: true,
     platform: 'node',

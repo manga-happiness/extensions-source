@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
+import project from '../package.json' with { type: 'json' };
 
-/** Exact SDK version every source and theme pins. */
-export const sdkVersion = '1.0.0';
 export const sdkPackage = '@manga-happiness/extractor-sdk';
+/** Exact SDK version every source and platform pins. */
+export const sdkVersion = project.dependencies[sdkPackage];
+export const minimumSdk = sdkVersion.split(/[+-]/, 1)[0];
 const testHelpers = ['vitest', '@manga-happiness/source-runtime', '@manga-happiness/extractor-testkit'];
 
 async function checkImports(directory, helpers, workspace = directory) {

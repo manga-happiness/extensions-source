@@ -15,7 +15,6 @@ export const MAX_BATCHES = 19;
 const central = [
   /^package-lock\.json$/,
   /^package\.json$/,
-  /^vendor\//,
   /^tsconfig[^/]*\.json$/,
   /^vitest\.config\.[^/]+$/,
   /^\.npmrc$/,
@@ -30,7 +29,7 @@ const noSource = [/\.md$/, /^\.github\//, /^docs\//, /^examples\//, /^\.agents\/
  * Classifies changed paths (repository-relative, `/`-separated):
  * - a file of `extensions/<language>/<name>/` affects that source;
  * - a file of `platforms/<family>/<name>/v<major>/` affects the platform and every source that declares it;
- * - the lockfile, `vendor/`, the shared TypeScript and test configuration, `.npmrc`, the licenses and `scripts/`
+ * - the npm manifests at the root, the shared TypeScript and test configuration, `.npmrc`, the licenses and `scripts/`
  *   (except `scripts/import-sources/`) affect every source;
  * - `scripts/import-sources/` affects only the import tests;
  * - Markdown outside the sources, `.github/`, `docs/`, `examples/` and the agent folders affect no source.
