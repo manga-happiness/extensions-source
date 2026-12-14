@@ -172,18 +172,25 @@ export async function loadSourcePackages(directories = sourceWorkspaces) {
 }
 
 /**
- * esbuild entry options for one package. The bundle always exports `sources`, each source by its ID: a
- * workspace that exports `sources` keeps it, and a one-source workspace gets a generated entry around its
- * `{ manifest, createSource }`, so its own code does not change.
+ * esbuild entry options for one package. The generated bundle adds the archive's manifest fields to
+ * both the exported source entries and the instances their factories create.
  */
-export function packageBundleEntry(sourcePackage) {
-  const contents = sourcePackage.shared
-    ? "export { sources } from './src/index.ts';"
-    : [
-        "import { manifest, createSource } from './src/index.ts';",
-        'export const sources = { [manifest.id]: { manifest, createSource } };',
-        '',
-      ].join('\n');
+export function packageBundleEntry(sourcePackage, manifestFields) {
+  const imports = sourcePackage.shared
+    ? "import { sources as entries } from './src/index.ts';"
+    : "import { manifest, createSource } from './src/index.ts';\nconst entries = { [manifest.id]: { manifest, createSource } };";
+  const contents = [
+    imports,
+    `const manifestFields = ${JSON.stringify(manifestFields)};`,
+    'export const sources = Object.fromEntries(Object.entries(entries).map(([id, entry]) => [id, {',
+    '  manifest: { ...entry.manifest, ...manifestFields },',
+    '  createSource: (context) => {',
+    '    const source = entry.createSource(context);',
+    '    return { ...source, manifest: { ...source.manifest, ...manifestFields } };',
+    '  },',
+    '}]));',
+    '',
+  ].join('\n');
 
   return {
     stdin: { contents, resolveDir: resolve(root, sourcePackage.directory), sourcefile: `${sourcePackage.id}.ts`, loader: 'ts' },

@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { parseSourceManifest } from '@manga-happiness/extractor-sdk';
 import ts from 'typescript';
-import { checkWorkspaces } from '../architecture-rules.mjs';
+import { checkWorkspaces, sdkVersion } from '../architecture-rules.mjs';
 import { discoverWorkspaces } from '../sources.mjs';
 import { pendingPortFiles, stableIdErrors, upstreamIdentityErrors } from '../provenance-rules.mjs';
 import { buildBackupReport, renderBackupReport } from './backup-report.mjs';
@@ -449,12 +449,12 @@ describe('architecture rules', () => {
     const root = await scratch('mh-arch-');
 
     await put(root, {
-      ...workspace('platforms/wordpress/madara/v1', { [sdk]: '1.0.0' }, `import '${sdk}';\n`),
-      ...workspace('platforms/wordpress/madara/v2', { [sdk]: '1.0.0' }, `import '${sdk}';\n`),
-      ...workspace('extensions/pt/a', { [sdk]: '1.0.0', [madara]: '1.0.0' }, `import '${madara}';\n`),
+      ...workspace('platforms/wordpress/madara/v1', { [sdk]: sdkVersion }, `import '${sdk}';\n`),
+      ...workspace('platforms/wordpress/madara/v2', { [sdk]: sdkVersion }, `import '${sdk}';\n`),
+      ...workspace('extensions/pt/a', { [sdk]: sdkVersion, [madara]: '1.0.0' }, `import '${madara}';\n`),
       ...workspace(
         'extensions/pt/b',
-        { [sdk]: '1.0.0', '@manga-happiness-sources/platform-wordpress-madara-v2': '2.0.0' },
+        { [sdk]: sdkVersion, '@manga-happiness-sources/platform-wordpress-madara-v2': '2.0.0' },
         "import '@manga-happiness-sources/platform-wordpress-madara-v2';\n",
       ),
     });
@@ -469,9 +469,13 @@ describe('architecture rules', () => {
     const root = await scratch('mh-arch-');
 
     await put(root, {
-      ...workspace('platforms/wordpress/madara/v2', { [sdk]: '1.0.0' }, 'export {};\n', { version: '1.4.0' }),
-      ...workspace('platforms/standalone/iken/v1', { [sdk]: '1.0.0' }, 'export {};\n'),
-      ...workspace('extensions/pt/a', { [sdk]: '1.0.0', '@manga-happiness-sources/platform-standalone-iken-v1': '^1.0.0' }, 'export {};\n'),
+      ...workspace('platforms/wordpress/madara/v2', { [sdk]: sdkVersion }, 'export {};\n', { version: '1.4.0' }),
+      ...workspace('platforms/standalone/iken/v1', { [sdk]: sdkVersion }, 'export {};\n'),
+      ...workspace(
+        'extensions/pt/a',
+        { [sdk]: sdkVersion, '@manga-happiness-sources/platform-standalone-iken-v1': '^1.0.0' },
+        'export {};\n',
+      ),
     });
     await assert.rejects(
       checkWorkspaces({ root, sourceWorkspaces: [], platformWorkspaces: ['platforms/wordpress/madara/v2'] }),
@@ -488,8 +492,8 @@ describe('architecture rules', () => {
     const root = await scratch('mh-arch-');
 
     await put(root, {
-      ...workspace('extensions/pt/a', { [sdk]: '1.0.0' }, "import '../../b/src/index.js';\n"),
-      ...workspace('extensions/pt/b', { [sdk]: '1.0.0' }, 'export {};\n'),
+      ...workspace('extensions/pt/a', { [sdk]: sdkVersion }, "import '../../b/src/index.js';\n"),
+      ...workspace('extensions/pt/b', { [sdk]: sdkVersion }, 'export {};\n'),
     });
     await assert.rejects(
       checkWorkspaces({ root, sourceWorkspaces: ['extensions/pt/a', 'extensions/pt/b'], platformWorkspaces: [] }),
@@ -503,10 +507,10 @@ describe('architecture rules', () => {
     await put(root, {
       ...workspace(
         'platforms/wordpress/madara/v1',
-        { [sdk]: '1.0.0', '@manga-happiness-sources/platform-standalone-iken-v1': '1.0.0' },
+        { [sdk]: sdkVersion, '@manga-happiness-sources/platform-standalone-iken-v1': '1.0.0' },
         "import '@manga-happiness-sources/platform-standalone-iken-v1';\n",
       ),
-      ...workspace('platforms/standalone/iken/v1', { [sdk]: '1.0.0' }, 'export {};\n'),
+      ...workspace('platforms/standalone/iken/v1', { [sdk]: sdkVersion }, 'export {};\n'),
     });
     await assert.rejects(
       checkWorkspaces({

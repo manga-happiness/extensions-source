@@ -1,30 +1,26 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { checkWorkspaces, sdkVersion } from './architecture-rules.mjs';
+import { isSourceVersion } from '@manga-happiness/extractor-sdk';
+import project from '../package.json' with { type: 'json' };
+import { checkWorkspaces, sdkPackage, sdkVersion } from './architecture-rules.mjs';
 import { platformWorkspaces, sourceWorkspaces, workspaceGlobs } from './sources.mjs';
 
-const contracts = JSON.parse(await readFile('vendor/contracts.json', 'utf8'));
-const project = JSON.parse(await readFile('package.json', 'utf8'));
+const contracts = [sdkPackage, '@manga-happiness/extractor-testkit', '@manga-happiness/source-runtime'];
+const lockfile = JSON.parse(await readFile('package-lock.json', 'utf8'));
 
-for (const [dependency, specification] of Object.entries(project.dependencies ?? {})) {
-  const contract = contracts.find((entry) => entry.name === dependency);
+assert.deepEqual(Object.keys(project.dependencies).sort(), contracts, 'Only the published contracts belong in root dependencies');
+assert.ok(isSourceVersion(sdkVersion) && sdkVersion === sdkVersion.trim(), 'Pin the SDK to an exact published version');
 
+for (const name of contracts) {
+  assert.equal(project.dependencies[name], sdkVersion, `${name} must use the same exact version as the SDK`);
+  const locked = lockfile.packages[`node_modules/${name}`];
+
+  assert.equal(locked?.version, sdkVersion, `${name} must resolve to the pinned version`);
   assert.ok(
-    contract &&
-      ['@manga-happiness/extractor-sdk', '@manga-happiness/source-runtime', '@manga-happiness/extractor-testkit'].includes(dependency),
-    'Only distributed development contracts belong in root dependencies',
+    locked.resolved?.startsWith(`https://registry.npmjs.org/${name}/-/`) && locked.integrity,
+    `${name} must resolve to a public npm tarball with integrity in the lockfile`,
   );
-  assert.equal(specification, 'file:vendor/' + contract.file);
-  assert.equal(
-    createHash('sha256')
-      .update(await readFile(resolve('vendor', contract.file)))
-      .digest('hex'),
-    contract.sha256,
-    'Contract archive integrity differs',
-  );
-  assert.equal(contract.version, sdkVersion);
 }
 
 // Workspaces are found by convention; the root lists only the globs, never individual sources.

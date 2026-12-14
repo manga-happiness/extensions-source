@@ -7,7 +7,7 @@ export const manifest: SourceManifest & { nsfw: boolean } = {
   id: 'pt.mangaflix',
   name: 'MangaFlix',
   language: 'pt-BR',
-  version: '1.0.0',
+  version: '1.0.1',
   manifestVersion: 1,
   nsfw: false,
   entrypoint: 'index.mjs',

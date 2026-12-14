@@ -32,7 +32,6 @@ test('a platform affects itself and every source that declares it', () => {
 for (const path of [
   'package-lock.json',
   'package.json',
-  'vendor/manga-happiness-extractor-sdk-1.0.0-0000000000000000.tgz',
   'tsconfig.base.json',
   'tsconfig.json',
   'vitest.config.mjs',

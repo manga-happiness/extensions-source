@@ -12,7 +12,7 @@ export function manifestFor(language: MangaPlusLanguage): MangaPlusManifest {
     id: language.id,
     name: 'MANGA Plus by SHUEISHA',
     language: language.language,
-    version: '1.0.0',
+    version: '1.0.1',
     manifestVersion: 1,
     nsfw: false,
     entrypoint: 'index.mjs',
