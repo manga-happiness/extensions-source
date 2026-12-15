@@ -369,7 +369,7 @@ describe('Aurora pages and images', () => {
     await expect(empty.source.getPageList(await chapter(empty.source))).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
     const challenge = fixture((_, url) =>
       url.hostname === 'cdn.example.test'
-        ? new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/webp' } })
+        ? new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', { headers: { 'content-type': 'image/webp' } })
         : undefined,
     );
     const pages = await challenge.source.getPageList(await chapter(challenge.source));

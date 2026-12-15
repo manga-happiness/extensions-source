@@ -156,7 +156,9 @@ describe('Saikai Scan details, chapters, pages and images', () => {
     expect(now() - before).toBeGreaterThanOrEqual(1000);
 
     const challenged = fixture({
-      image: new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/jpeg' } }),
+      image: new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
+        headers: { 'content-type': 'image/jpeg' },
+      }),
     });
 
     await expect(challenged.source.getImage(pages[0]!)).rejects.toMatchObject({ code: 'CHALLENGE' });

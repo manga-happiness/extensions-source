@@ -145,7 +145,9 @@ describe('Yomu Comics details, chapters, pages and images', () => {
     expect(requests.at(-1)?.headers?.Referer).toBe('https://yomu.com.br/');
 
     const challenged = fixture({
-      image: new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/jpeg' } }),
+      image: new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
+        headers: { 'content-type': 'image/jpeg' },
+      }),
     });
 
     await expect(challenged.source.getImage(page!)).rejects.toMatchObject({ code: 'CHALLENGE' });

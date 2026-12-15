@@ -299,7 +299,7 @@ describe('MangoTheme details, chapters and pages', () => {
     await expect(empty.source.getPageList({ ...chapter, sourceId: 'pt.other' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     const challenge = fixture((url) =>
       url.hostname === 'cdn.example.test'
-        ? new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/webp' } })
+        ? new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', { headers: { 'content-type': 'image/webp' } })
         : defaultHandler(url, {} as HttpRequest),
     );
     const page = (await challenge.source.getPageList(chapter))[1]!;
@@ -326,7 +326,8 @@ describe('MangoTheme transport', () => {
     });
     await expect(
       fixture(
-        () => new Response('<html>Just a moment... cf-chl-</html>', { headers: { 'content-type': 'text/html' } }),
+        () =>
+          new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', { headers: { 'content-type': 'text/html' } }),
       ).source.getPopularManga(1),
     ).rejects.toMatchObject({ code: 'CHALLENGE' });
     await expect(fixture(() => Response.json({ sucesso: false })).source.getPopularManga(1)).rejects.toMatchObject({

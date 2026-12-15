@@ -34,7 +34,7 @@ function fixture(emptyPages = false, htmlImage = false) {
 
           if (url.hostname === 'cdn.example.test') {
             return htmlImage
-              ? new Response('<html>Cloudflare challenge-platform</html>', {
+              ? new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
                   headers: { 'content-type': 'image/jpeg' },
                 })
               : new Response(png, { headers: { 'content-type': 'image/png' } });

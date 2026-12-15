@@ -428,12 +428,7 @@ describe('madara platform details and chapters', () => {
   });
 
   it('classifies a Cloudflare interstitial as a challenge', async () => {
-    const { source } = fixture({}, () =>
-      html(
-        '<!doctype html><html><head><title>Just a moment...</title></head><body><div id="cf-wrapper">challenge-platform</div></body></html>',
-        403,
-      ),
-    );
+    const { source } = fixture({}, () => html('<html><head><script>window._cf_chl_opt = {};</script></head></html>', 403));
 
     expect((await failure(source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: false }))).code).toBe('CHALLENGE');
   });

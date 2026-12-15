@@ -333,7 +333,10 @@ describe('Iken pages and images', () => {
     const challenged = createIkenSource({ manifest, baseUrl: SITE })(
       createDefaultContext({
         http: {
-          request: async () => new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/jpeg' } }),
+          request: async () =>
+            new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
+              headers: { 'content-type': 'image/jpeg' },
+            }),
         },
       }),
     );

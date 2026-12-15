@@ -117,7 +117,7 @@ describe('Yomu Comics catalogue port', () => {
   it('classifies challenges, failures and changed payloads instead of returning empty results', async () => {
     const challenge = fixture(
       () =>
-        new Response('<html><head><title>Just a moment...</title></head></html>', {
+        new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
           status: 403,
           headers: { 'content-type': 'text/html' },
         }),

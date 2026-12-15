@@ -189,7 +189,9 @@ describe('Lycan Toons details, chapters, pages and images', () => {
     });
 
     const challenged = fixture({
-      image: new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/jpeg' } }),
+      image: new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
+        headers: { 'content-type': 'image/jpeg' },
+      }),
     });
 
     await expect(challenged.source.getImage(page!)).rejects.toMatchObject({ code: 'CHALLENGE' });
@@ -210,7 +212,9 @@ describe('Lycan Toons details, chapters, pages and images', () => {
     await expect(source.getCover({ ...manga, coverUrl: undefined })).rejects.toMatchObject({ code: 'COVER_NOT_FOUND' });
     await expect(
       fixture({
-        image: new Response('<html>Cloudflare challenge-platform</html>', { headers: { 'content-type': 'image/png' } }),
+        image: new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
+          headers: { 'content-type': 'image/png' },
+        }),
       }).source.getCover({
         ...manga,
         coverUrl: 'https://cdn.lycantoons.com/covers/serie-fixture.png',

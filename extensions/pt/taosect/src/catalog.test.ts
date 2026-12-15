@@ -139,7 +139,7 @@ describe('TaoSect catalogue port', () => {
   });
 
   it('classifies verification pages, failed requests and unexpected documents instead of returning empty results', async () => {
-    const challenge = fixture(() => html('<html><head><title>Just a moment...</title></head><body class="cf-chl-x"></body></html>', 403));
+    const challenge = fixture(() => html('<html><head><script>window._cf_chl_opt = {};</script></head></html>', 403));
 
     await expect(challenge.source.getSearchManga({ page: 1, query: 'x' })).rejects.toMatchObject({ code: 'CHALLENGE' });
     await expect(fixture(() => html('erro', 500)).source.getSearchManga({ page: 1, query: 'x' })).rejects.toMatchObject({

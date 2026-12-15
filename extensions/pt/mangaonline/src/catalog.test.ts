@@ -104,7 +104,7 @@ describe('Manga Online catalog', () => {
     });
     await expect(fixture({ status: 500 }).source.getPopularManga(1)).rejects.toMatchObject({ code: 'HTTP_ERROR' });
     await expect(
-      fixture({ list: '<html><head><title>Just a moment...</title></head></html>', status: 403 }).source.getPopularManga(1),
+      fixture({ list: '<html><head><script>window._cf_chl_opt = {};</script></head></html>', status: 403 }).source.getPopularManga(1),
     ).rejects.toMatchObject({ code: 'CHALLENGE' });
   });
 });
