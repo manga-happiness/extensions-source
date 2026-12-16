@@ -1,6 +1,6 @@
 # madara platform port notes
 
-Reference: Keiyoushi `lib-multisrc/madara` at `755aba3059995425eeab7353ea83990c944e5032`, under Apache-2.0 (first
+Reference: Keiyoushi `lib-multisrc/madara` at `f8f1cfa97451f0920ede37d9c9e092fc859abe65`, under Apache-2.0 (first
 ported at `ef952a64df831c33c29c276d9c283b4cd7633ce1`). Sources that use this platform bundle it into their own package
 and cite `lib-multisrc/madara/` in their `THIRD_PARTY_NOTICES.md` and `PORT_NOTES.md`.
 
@@ -62,6 +62,10 @@ selectors keep their text.
 - The Imunify360 WebShield interceptor (`WebShieldInterceptor.kt`, `answerWebShield`) is not ported: it computes and
   stores a site cookie inside an OkHttp interceptor, while the host owns cookies and challenge recovery. The upstream
   sources that enable it are not on this platform.
+- Newer upstream members that only the sources enabling them use are not ported: `archivePathFromHome` (series
+  archives under the path the home page links to), `answerReaderChecks` (`ReaderCheckInterceptor.kt`, a Turnstile
+  check and proof-of-work welcome cards inside an OkHttp interceptor) and the `MadaraNoAjax` search by path for sites
+  without post IDs. None of the sources on this platform enables them.
 - The `ar` and `tr` filter labels are not ported: the platform's languages are `en` and `pt-BR`.
 - WP admin-ajax answers `0`/`-1` (unknown or refused action) are `INVALID_RESPONSE` instead of an empty list. A
   `wp-manga-get-chapters` answer without `data.html` (or not JSON) is `INVALID_RESPONSE` without the site's

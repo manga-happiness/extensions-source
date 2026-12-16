@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (Madara.getFilterList/addFilters, Filters.kt and
-// assets/i18n), 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// assets/i18n), f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions with stable values, labels for the platform's languages and the WP Manga form fields.
 import { resolveFilters, SourceError } from '@manga-happiness/extractor-sdk';
 import type { FilterDefinition, JsonValue } from '@manga-happiness/extractor-sdk';

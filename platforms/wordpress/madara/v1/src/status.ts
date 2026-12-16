@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (MadaraBase status words and toStatus),
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK status values.
 import type { Manga } from '@manga-happiness/extractor-sdk';
 
@@ -47,6 +47,7 @@ const ONGOING = [
   'publicandose',
   'publicándose',
   'en emision',
+  'en emisión',
   '连载中',
   'đang làm',
   'em postagem',
