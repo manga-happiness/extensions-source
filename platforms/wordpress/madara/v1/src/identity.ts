@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats of Keiyoushi lib-multisrc/madara (archive paths, chapter slugs and the older absolute chapter
-// URLs) at 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// URLs) at f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between upstream URLs and the platform's textual references.
 import type { LocalChapterMatch, UpstreamIdentity } from '@manga-happiness/extractor-sdk';
 

@@ -1,7 +1,7 @@
 # madara platform controlled fixtures
 
 Synthetic WP Manga markup shaped like the selectors of Keiyoushi `lib-multisrc/madara` at
-`755aba3059995425eeab7353ea83990c944e5032`. Titles, people, slugs and image URLs are invented; the
+`f8f1cfa97451f0920ede37d9c9e092fc859abe65`. Titles, people, slugs and image URLs are invented; the
 files are deterministic parsing fixtures, not captured evidence of any website. No credentials or
 downloaded manga content are included.
 

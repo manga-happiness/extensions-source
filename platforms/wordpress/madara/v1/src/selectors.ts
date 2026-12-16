@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/madara, 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/madara, f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: Jsoup selector extensions the madara selectors use (`:contains`, `:has`, `:not(:has)`, `+`, single quotes)
 // evaluated on top of the SDK HTML helpers, plus `ownText` and absolute URL resolution.
 import { htmlText, selectAll } from '@manga-happiness/extractor-sdk';

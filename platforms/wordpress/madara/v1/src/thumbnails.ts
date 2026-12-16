@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (MadaraBase.withoutWordPressSize),
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: a plain function for the platform's `processThumbnail` option.
 
 const WORDPRESS_SIZE = /-\d+x\d+(?=\.\w+$)/;

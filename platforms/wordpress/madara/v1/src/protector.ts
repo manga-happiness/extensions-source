@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (MadaraBase.parsePages/decryptChapterData),
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: WP Manga chapter protector in TypeScript: a pure MD5 for the OpenSSL key derivation and Web Crypto AES-CBC.
 import { SourceError } from '@manga-happiness/extractor-sdk';
 

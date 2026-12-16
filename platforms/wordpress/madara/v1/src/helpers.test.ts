@@ -106,6 +106,7 @@ describe('madara status and protector digest', () => {
   it('maps the upstream status words in order', () => {
     expect(mangaStatus('OnGoing')).toBe('ongoing');
     expect(mangaStatus('Em Andamento')).toBe('ongoing');
+    expect(mangaStatus('En emisión')).toBe('ongoing');
     expect(mangaStatus('Completed')).toBe('completed');
     expect(mangaStatus('Concluído')).toBe('completed');
     expect(mangaStatus('On Hold')).toBe('hiatus');

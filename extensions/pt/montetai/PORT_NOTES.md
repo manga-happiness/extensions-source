@@ -1,7 +1,7 @@
 # Monte Tai port notes
 
 Reference: Keiyoushi `src/pt/montetai` at `ef952a64df831c33c29c276d9c283b4cd7633ce1` and `lib-multisrc/madara` at
-`755aba3059995425eeab7353ea83990c944e5032` (the platform it bundles), under Apache-2.0. The TypeScript files identify their
+`f8f1cfa97451f0920ede37d9c9e092fc859abe65` (the platform it bundles), under Apache-2.0. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
 and exact license terms.
 

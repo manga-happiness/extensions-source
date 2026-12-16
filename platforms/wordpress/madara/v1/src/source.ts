@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (Madara.kt and MadaraBase.kt),
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript factory on the public SDK with the overridable members as options; textual slug identities
 // instead of post IDs and memos; typed errors, cancellation, SDK rate limits and image validation; no view counter;
 // the login notice of a chapter is UNSUPPORTED_CAPABILITY (no account sessions).
@@ -164,7 +164,7 @@ const PAGINATED_CHAPTERS_LIMIT = 500;
 const URL_CANDIDATE = /^https?:\/\/[^\s/$.?#].\S*$/;
 const DESCRIPTOR = /^(\d+|\d+\.\d+)[wx]$/;
 const UPDATING = /Updating|Atualizando/i;
-const TYPE_SUFFIX = /\s*>>\s*\S+$/;
+const TYPE_SUFFIX = /\s*>>(?:\s*\S+)?$/;
 
 /** Largest candidate of a `srcset`, as upstream `getSrcSetImage`. */
 function srcSetImage(value: string): string | undefined {
@@ -405,6 +405,7 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
         absoluteUrl(htmlAttribute(queryFirst(document, 'link[rel=shortlink]'), 'href'), location)
           ?.searchParams.get('p')
           ?.trim() ||
+        htmlAttribute(queryFirst(document, '#manga-reading-nav-head[data-id]'), 'data-id')?.trim() ||
         undefined;
       const texts = (document: HtmlNode, selector: string) => query(document, selector).map(htmlText).filter(Boolean);
       const parseDetails = (document: HtmlNode, location: string, slug: string, postId: string | undefined): Manga => {

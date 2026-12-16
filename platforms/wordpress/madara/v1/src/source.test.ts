@@ -657,6 +657,23 @@ describe('madara platform at the newer upstream revision', () => {
     );
   });
 
+  it('reads the post ID from the reading navigation head and strips a bare type separator', async () => {
+    const page = detailsShortlink
+      .replace('<link rel="shortlink" href="/?post_type=wp-manga&amp;p=303" />', '')
+      .replace('&gt;&gt; MANHWA', '&gt;&gt;')
+      .replace('<body class="manga-page">', '<body class="manga-page"><div id="manga-reading-nav-head" data-id="404"></div>');
+    const { source, requests } = fixture({ chapterMode: 'admin-ajax', titleHasTypeSuffix: true }, (request, url) => {
+      if (url.pathname === '/manga/first-fixture/') return html(page);
+      if (url.pathname === '/wp-admin/admin-ajax.php') return html(chapters);
+
+      return undefined;
+    });
+    const update = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: true });
+
+    expect(Object.fromEntries(form(requests[1]!))).toEqual({ action: 'manga_get_chapters', manga: '404' });
+    expect(update.manga).toMatchObject({ title: 'Shortlink Fixture', metadata: { slug: 'first-fixture', postId: '404' } });
+  });
+
   it('posts wp-manga-get-chapters and parses the HTML of its JSON answer', async () => {
     const { source, requests } = fixture({ chapterMode: 'admin-ajax-get-chapters' }, (request, url) =>
       url.pathname === '/wp-admin/admin-ajax.php' && form(request).get('action') === 'wp-manga-get-chapters'

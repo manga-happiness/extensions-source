@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (MadaraBase.parseChapterDate, parseMonthDay and
-// placeDatesInYears), 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// placeDatesInYears), f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
 // Changes: the subset of DateTimeFormatter patterns the madara sources use, an injected clock and ISO-8601 UTC output;
 // MM/dd dates without a year and their years computed on ISO dates.
 
