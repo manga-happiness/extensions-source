@@ -1,8 +1,16 @@
 {
-  "items": [
-    { "id": 9003, "number": 12.5, "name": "Chapter 99: Extra", "createdAt": 1700000000, "type": "official" },
-    { "id": 9002, "number": 12, "name": "Synthetic arc", "createdAt": 1690000000, "type": "group-a" },
-    { "id": 9012, "number": 12, "createdAt": 1690000100, "type": "official" }
+  "data": [
+    {
+      "id": "c9003",
+      "number": 12.5,
+      "name": "Chapter 99: Extra",
+      "volume": 2,
+      "language": "en",
+      "created_at": 1700000000,
+      "type": "official"
+    },
+    { "id": "c9002", "number": 12, "name": "Synthetic arc", "volume": 2, "language": "en", "created_at": 1690000000, "type": "group-a" },
+    { "id": "c9012", "number": 12, "name": null, "language": "en", "created_at": 1690000100, "type": "official" }
   ],
-  "meta": { "lastPage": 2, "hasNext": true }
+  "meta": { "page": 1, "limit": 200, "has_more": true, "total": 4, "last_page": 2, "language": "en" }
 }

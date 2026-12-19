@@ -1,5 +1,12 @@
 {
   "data": {
-    "pages": [{ "url": "https://images.mangafire.test/9003/1.jpg" }, { "url": "https://images.mangafire.test/9003/2.jpg" }]
+    "id": "c9003",
+    "number": 12.5,
+    "pages": {
+      "items": [
+        { "url": "https://images.mangafire.test/c9003/1.jpg", "width": 800, "height": 1200 },
+        { "url": "https://images.mangafire.test/c9003/2.jpg", "width": 800, "height": 1200 }
+      ]
+    }
   }
 }

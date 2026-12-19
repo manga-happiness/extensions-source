@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi MangaFire.kt and Dto.kt (src/all/mangafire) at
-// 755aba3059995425eeab7353ea83990c944e5032, plus the older `/manga/{slug}.{hid}` form that backups
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f, plus the older `/manga/{slug}.{hid}` work form that backups
 // keep and whose hid the pinned `getHid` still reads; Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between upstream work/chapter URLs and the port's textual references.
+// Chapter URLs of earlier revisions (`{work}/{numeric id}-chapter-…`, `{work}/volume/{numeric id}`) name IDs
+// the site's current API no longer serves, so they stay unmatched instead of becoming guessed references.
 import type { Chapter, LocalChapterMatch, Manga, UpstreamIdentity } from '@manga-happiness/extractor-sdk';
-import { titlePath } from './dto.js';
+import { API_ID, REFERENCE_API, titlePath } from './dto.js';
 
-const HID = /^[A-Za-z0-9]+$/;
 const OLD_WORK = /^\/manga\/[^/?#]+\.([A-Za-z0-9]+)$/;
 const TITLE_WORK = /^\/title\/([A-Za-z0-9]+)(?:-[^/?#]*)?$/;
-const CHAPTER = /^(\d+)-chapter-[^/?#]+$/;
-const VOLUME = /^volume\/(\d+)$/;
+/** Upstream `VOLUME_PREFIX + id`; a chapter URL is its bare ID. */
+const VOLUME = /^volume\/([A-Za-z0-9]+)$/;
+const VOLUME_REFERENCE = /^volume-([A-Za-z0-9]+)$/;
 
 /** The path of an upstream URL on the source host, or undefined for another host or a malformed URL. */
 function upstreamPath(url: string, site: string): string | undefined {
@@ -30,23 +32,18 @@ function workHid(path: string): string | undefined {
   return OLD_WORK.exec(path)?.[1] ?? TITLE_WORK.exec(path)?.[1];
 }
 
-/** A chapter `{work}/{id}-chapter-{number}-{lang}` or volume `{work}/volume/{id}` of the same work and language. */
-function chapterId(url: string, site: string, hid: string, langCode: string): string | undefined {
-  const path = upstreamPath(url, site);
-  const separator = path?.match(/^\/(?:manga|title)\/[^/]+\//)?.[0];
-
-  if (!path || !separator || workHid(separator.slice(0, -1)) !== hid) return undefined;
-  const rest = path.slice(separator.length);
-  const volume = VOLUME.exec(rest)?.[1];
+/** A chapter stored as its API ID, or a volume stored as `volume/{id}`; no other form names a current chapter. */
+function chapterId(url: string): string | undefined {
+  const volume = VOLUME.exec(url)?.[1];
 
   if (volume) return `volume-${volume}`;
 
-  return rest.endsWith(`-${langCode}`) ? CHAPTER.exec(rest)?.[1] : undefined;
+  return API_ID.test(url) ? url : undefined;
 }
 
 /** The upstream work path: the stored `/title/{hid}-{slug}` when the reference knows it, else `/title/{hid}`. */
 function workPath(manga: Manga, site: string): string | null {
-  if (!HID.test(manga.id)) return null;
+  if (!API_ID.test(manga.id)) return null;
   const slug = typeof manga.metadata?.slug === 'string' ? manga.metadata.slug : undefined;
 
   if (slug && manga.url === `${site}${titlePath(manga.id, slug)}`) return titlePath(manga.id, slug);
@@ -54,19 +51,18 @@ function workPath(manga: Manga, site: string): string | null {
   return titlePath(manga.id);
 }
 
-/** Exact upstream chapter URL, or null when the reference lacks the number upstream writes in it. */
-function chapterPath(chapter: Chapter, path: string, langCode: string): string | null {
-  const volume = /^volume-(\d+)$/.exec(chapter.id)?.[1];
+/** The chapter URL upstream stores, or null for a reference of an earlier API generation. */
+function chapterUrl(chapter: Chapter): string | null {
+  if (chapter.metadata?.api !== REFERENCE_API) return null;
+  const volume = VOLUME_REFERENCE.exec(chapter.id)?.[1];
 
-  if (volume) return `${path}/volume/${volume}`;
-  if (!/^\d+$/.test(chapter.id)) return null;
-  const urlNumber = chapter.metadata?.urlNumber;
+  if (volume) return `volume/${volume}`;
 
-  return typeof urlNumber === 'string' && /^[0-9.]+$/.test(urlNumber) ? `${path}/${chapter.id}-chapter-${urlNumber}-${langCode}` : null;
+  return API_ID.test(chapter.id) ? chapter.id : null;
 }
 
-/** Offline identity: works by hid, chapters by API chapter ID (or `volume-{id}`) in this source's language. */
-export function mangaFireIdentity(site: string, langCode: string): UpstreamIdentity {
+/** Offline identity: works by hid, chapters by API chapter ID (or `volume-{id}`). */
+export function mangaFireIdentity(site: string): UpstreamIdentity {
   return {
     async toLocal({ works }, options) {
       options?.signal?.throwIfAborted();
@@ -84,7 +80,7 @@ export function mangaFireIdentity(site: string, langCode: string): UpstreamIdent
             key: work.key,
             manga: { id: hid, url: `${site}${titlePath(hid)}`, metadata: { hid }, ...(work.title ? { title: work.title } : {}) },
             chapters: work.chapters.map(({ url }): LocalChapterMatch => {
-              const id = chapterId(url, site, hid, langCode);
+              const id = chapterId(url);
 
               return id ? { url, chapter: { id } } : { url, unmatched: true };
             }),
@@ -104,7 +100,7 @@ export function mangaFireIdentity(site: string, langCode: string): UpstreamIdent
             url: path,
             chapters: chapters.map((chapter) => ({
               id: chapter.id,
-              url: path && chapter.mangaId === manga.id ? chapterPath(chapter, path, langCode) : null,
+              url: path && chapter.mangaId === manga.id ? chapterUrl(chapter) : null,
             })),
           };
         }),

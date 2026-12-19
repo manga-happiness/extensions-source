@@ -1,7 +1,7 @@
 {
   "data": [
-    { "id": 5, "type": "genre" },
-    { "id": 77, "type": "author" },
-    { "id": 78, "type": "artist" }
+    { "id": 5, "name": "Synthetic Genre", "type": "genre" },
+    { "id": 77, "name": "Synthetic Author", "type": "author" },
+    { "id": 78, "name": "Synthetic Artist", "type": "artist" }
   ]
 }

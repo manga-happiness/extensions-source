@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../Filters.kt,
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
-// Changes: SDK filter definitions; each tri-state genre group becomes include/exclude multi-selects
-// and the content rating default comes from the source preferences.
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// Changes: SDK filter definitions; each tri-state genre group becomes include/exclude multi-selects,
+// the content rating default comes from the source preferences, the genre, theme and demographic options
+// are a static copy of the site's `/api/v2/filter-options` instead of fetched filter data, and the
+// `Filter.Sort` arrow becomes one choice per field and direction.
 import type { Choice, FilterDefinition, JsonValue } from '@manga-happiness/extractor-sdk';
 
 export const CONTENT_RATINGS = ['safe', 'suggestive', 'erotica', 'pornographic'] as const;
@@ -21,55 +23,32 @@ const GENRES = [
   ['Action', '1'],
   ['Adult', '268929'],
   ['Adventure', '78'],
-  ['Avant Garde', '3'],
   ['Boys Love', '4'],
   ['Comedy', '5'],
   ['Crime', '268921'],
-  ['Demons', '77'],
   ['Drama', '6'],
   ['Ecchi', '7'],
   ['Fantasy', '79'],
   ['Girls Love', '9'],
-  ['Gourmet', '10'],
-  ['Harem', '11'],
   ['Hentai', '268930'],
   ['Historical', '268922'],
   ['Horror', '530'],
   ['Isekai', '13'],
-  ['Iyashikei', '531'],
-  ['Josei', '15'],
-  ['Kids', '532'],
-  ['Magic', '539'],
   ['Magical Girls', '268923'],
-  ['Mahou Shoujo', '533'],
-  ['Martial Arts', '534'],
   ['Mature', '268931'],
   ['Mecha', '19'],
   ['Medical', '268924'],
-  ['Military', '535'],
-  ['Music', '21'],
   ['Mystery', '22'],
-  ['Parody', '23'],
   ['Philosophical', '268925'],
   ['Psychological', '536'],
-  ['Reverse Harem', '25'],
   ['Romance', '26'],
-  ['School', '73'],
   ['Sci-Fi', '28'],
-  ['Seinen', '537'],
-  ['Shoujo', '30'],
-  ['Shounen', '31'],
   ['Slice of Life', '538'],
   ['Smut', '268932'],
-  ['Space', '33'],
   ['Sports', '34'],
-  ['Super Power', '75'],
   ['Superhero', '268926'],
-  ['Supernatural', '76'],
-  ['Suspense', '37'],
   ['Thriller', '38'],
   ['Tragedy', '268927'],
-  ['Vampire', '39'],
   ['Wuxia', '268928'],
 ] as const;
 
@@ -113,6 +92,14 @@ const THEMES = [
   ['Zombies', '268969'],
 ] as const;
 
+const DEMOGRAPHICS = [
+  ['Josei', '268919'],
+  ['Kodomo', '340652'],
+  ['Seinen', '268920'],
+  ['Shoujo', '268917'],
+  ['Shounen', '268918'],
+] as const;
+
 const STATUSES = [
   ['Releasing', 'releasing'],
   ['Finished', 'finished'],
@@ -121,20 +108,26 @@ const STATUSES = [
   ['Not Yet Released', 'not_yet_released'],
 ] as const;
 
-const SORTS = [
-  ['Latest update', 'chapter_updated_at:desc'],
-  ['Best match', 'relevance:desc'],
-  ['Recently added', 'created_at:desc'],
-  ['Title (A–Z)', 'title:asc'],
-  ['Title (Z–A)', 'title:desc'],
-  ['Year (newest)', 'year:desc'],
-  ['Year (oldest)', 'year:asc'],
-  ['Highest rated', 'score:desc'],
-  ['Most viewed · 7 days', 'views_7d:desc'],
-  ['Most viewed · 30 days', 'views_30d:desc'],
-  ['Most viewed · all time', 'views_total:desc'],
-  ['Most followed', 'follows_total:desc'],
+/** Upstream `SortFilter` fields, each offered in both directions as the `Filter.Sort` arrow. */
+const SORT_FIELDS = [
+  ['Latest update', 'chapter_updated_at'],
+  ['Best match', 'relevance'],
+  ['Recently added', 'created_at'],
+  ['Title', 'title'],
+  ['Year', 'year'],
+  ['Rating', 'score'],
+  ['Views 7 days', 'views_7d'],
+  ['Views 30 days', 'views_30d'],
+  ['Views all time', 'views_total'],
+  ['Follows', 'follows_total'],
+  ['Trending', 'trending'],
+  ['Rank', 'rank'],
 ] as const;
+
+const SORTS = SORT_FIELDS.flatMap(([label, field]) => [
+  [`${label} (descending)`, `${field}:desc`],
+  [`${label} (ascending)`, `${field}:asc`],
+]) as ReadonlyArray<readonly [string, string]>;
 
 /** `getFilterList`, in upstream order; the content rating starts from the preferred ratings. */
 export function filterDefinitions(contentRating: readonly string[]): FilterDefinition[] {
@@ -160,6 +153,7 @@ export function filterDefinitions(contentRating: readonly string[]): FilterDefin
     { id: 'genresIncluded', label: 'Genres (include)', type: 'multi-select', defaultValue: [], choices: choices(GENRES) },
     { id: 'genresExcluded', label: 'Genres (exclude)', type: 'multi-select', defaultValue: [], choices: choices(GENRES) },
     { id: 'themes', label: 'Themes', type: 'multi-select', defaultValue: [], choices: choices(THEMES) },
+    { id: 'demographics', label: 'Demographics', type: 'multi-select', defaultValue: [], choices: choices(DEMOGRAPHICS) },
     { id: 'statuses', label: 'Status', type: 'multi-select', defaultValue: [], choices: choices(STATUSES) },
     { id: 'author', label: 'Author / Artist', type: 'text', defaultValue: '' },
     { id: 'yearFrom', label: 'Release year (From)', type: 'text', defaultValue: '' },
@@ -197,7 +191,7 @@ export function filterParams(filters: Readonly<Record<string, JsonValue>>): Arra
     filters.contentRating,
     CONTENT_RATINGS.map((rating) => [rating, rating]),
   )) {
-    add('content_rating[]', value);
+    add('content_ratings[]', value);
   }
 
   for (const value of selected(filters.types, TYPES)) add('types[]', value);
@@ -216,6 +210,8 @@ export function filterParams(filters: Readonly<Record<string, JsonValue>>): Arra
 
   for (const value of selected(filters.themes, THEMES)) add('theme_ids[]', value);
 
+  for (const value of selected(filters.demographics, DEMOGRAPHICS)) add('demographics[]', value);
+
   for (const value of selected(filters.statuses, STATUSES)) add('statuses[]', value);
 
   const yearFrom = toIntOrNull(text(filters.yearFrom));
@@ -226,10 +222,12 @@ export function filterParams(filters: Readonly<Record<string, JsonValue>>): Arra
   if (yearTo !== null) add('year_to', String(yearTo));
   if (minChapters !== null && minChapters > 0) add('min_chap', String(minChapters));
 
-  const sort = SORTS.find(([, value]) => value === text(filters.sort))?.[1] ?? 'chapter_updated_at:desc';
+  const sort = SORTS.find(([, value]) => value === text(filters.sort))?.[1] ?? 'relevance:desc';
   const [field, direction] = sort.split(':') as [string, string];
+  // Rank 1 is the best, so the descending choice lists it first.
+  const ascending = (direction === 'asc') !== (field === 'rank');
 
-  add(`order[${field}]`, direction);
+  add(`order[${field}]`, ascending ? 'asc' : 'desc');
 
   return params;
 }

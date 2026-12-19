@@ -1,28 +1,32 @@
 {
   "data": {
-    "hid": "abc12",
+    "id": "abc12",
     "slug": "synthetic-title",
+    "url": "/title/abc12-synthetic-title",
     "title": "Synthetic Title",
     "type": "manhwa",
     "status": "on_hiatus",
-    "poster": { "large": "https://static.mangafire.test/abc12-large.jpg" },
-    "synopsisHtml": "<p>First &amp; synthetic paragraph.</p><p>Second <b>line</b>.</p>",
-    "authors": [{ "title": "Author One" }],
-    "artists": [{ "title": "Artist One" }, { "title": "Artist Two" }],
-    "genres": [{ "title": "Action" }],
-    "demographics": [{ "title": "Seinen" }],
-    "themes": [{ "title": "Time Travel" }],
+    "content_rating": "suggestive",
+    "poster": { "small": null, "medium": null, "large": "https://static.mangafire.test/abc12-large.jpg" },
+    "synopsis_html": "<p>First &amp; synthetic paragraph.</p><p>Second <b>line</b>.</p>",
+    "authors": [{ "id": 1, "name": "Author One" }],
+    "artists": [
+      { "id": 2, "name": "Artist One" },
+      { "id": 3, "name": "Artist Two" }
+    ],
+    "genres": [{ "id": 1, "name": "Action" }],
+    "demographics": [{ "id": 268920, "name": "Seinen" }],
+    "themes": [{ "id": 268963, "name": "Time Travel" }],
     "year": 2021,
-    "rating": 8.125,
-    "ratingCount": 1234,
-    "altTitles": [" Synthetic Alias ", "Second Alias", "", "Synthetic Alias"],
-    "links": {
-      "mal": "https://myanimelist.test/manga/1",
-      "xx": "https://unknown.test/1",
-      "al": "https://anilist.test/manga/2",
-      "mu": "   ",
-      "md": "https://mangadex.test/title/3",
-      "mb": "https://mangabaka.test/4"
-    }
+    "rating": { "average": 8.125, "count": 1234 },
+    "alt_titles": [" Synthetic Alias ", "Second Alias", "", "Synthetic Alias"],
+    "links": [
+      { "site": "mal", "name": "MyAnimeList", "host": "myanimelist.test", "url": "https://myanimelist.test/manga/1" },
+      { "site": "al", "name": "AniList", "host": "anilist.test", "url": "https://anilist.test/manga/2" },
+      { "site": "mu", "name": "MangaUpdates", "host": "mangaupdates.test", "url": "   " },
+      { "site": "xx", "name": "", "host": "unknown.test", "url": "https://unknown.test/1" },
+      { "site": "md", "name": "MangaDex", "host": "mangadex.test", "url": "https://mangadex.test/title/3" },
+      { "site": "mb", "name": "MangaBaka", "host": "mangabaka.test", "url": "https://mangabaka.test/4" }
+    ]
   }
 }

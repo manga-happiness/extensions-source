@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../Dto.kt,
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript response types with explicit validation, SDK models with textual IDs and opaque
 // metadata, ISO UTC dates, a plain-text description instead of `MarkdownDescription` (rating and year,
 // synopsis paragraphs read with the SDK HTML helpers, site links) and alternative titles as
-// `alternateTitles`; malformed optional extras are ignored instead of failing the details.
+// `alternateTitles`; malformed optional extras are ignored instead of failing the details. The SDK has no
+// content rating or tracker fields, so those are not mapped.
 import { htmlText, parseHtml, selectAll, sourceIdText, SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, Manga } from '@manga-happiness/extractor-sdk';
 
+/** The API generation that issued a chapter reference; earlier references carry numeric IDs the site no longer knows. */
+export const REFERENCE_API = 'v2';
+
 export interface ApiMeta {
-  lastPage?: number;
-  hasNext?: boolean;
+  last_page?: number;
+  has_more?: boolean;
 }
 
 export interface ApiResponse<T> {
-  items: T[];
+  data: T[];
   meta?: ApiMeta | null;
 }
 
@@ -30,71 +34,73 @@ export interface PosterDto {
 }
 
 export interface MangaDto {
-  hid: string;
+  id: string;
   slug?: string | null;
   title: string;
   poster?: PosterDto | null;
 }
 
 export interface EntityDto {
-  title: string;
+  name: string;
 }
 
 export interface MangaDetailsDto extends MangaDto {
   type?: string | null;
   status?: string | null;
-  synopsisHtml?: string | null;
+  synopsis_html?: string | null;
   authors?: EntityDto[] | null;
   artists?: EntityDto[] | null;
   genres?: EntityDto[] | null;
   themes?: EntityDto[] | null;
   demographics?: EntityDto[] | null;
   year?: unknown;
+  /** `{ average, count }`. */
   rating?: unknown;
-  ratingCount?: unknown;
-  altTitles?: unknown;
-  /** An object of site links keyed by `mal`, `al`, `mu`, `md` or `mb`, or an empty array when the title has none. */
+  alt_titles?: unknown;
+  /** A list of `{ site, name, url }`. */
   links?: unknown;
 }
 
 export interface VolumeDto {
-  id: number;
+  id: string;
   number: number;
   name?: string | null;
-  language: string;
 }
 
 export interface ChapterDto {
-  id: number;
+  id: string;
   number: number;
   name?: string | null;
-  createdAt?: number | null;
+  created_at?: number | null;
   type?: string | null;
 }
 
 export interface PagesResponse {
-  data: { pages: Array<{ url: string }> };
+  data: { pages: { items: Array<{ url: string }> } };
 }
+
+/** A work, chapter or volume ID of the API: letters and digits only, so it is one path segment. */
+export const API_ID = /^[A-Za-z0-9]+$/;
 
 export function invalid(message: string): SourceError {
   return new SourceError('INVALID_RESPONSE', message);
 }
 
-/** `ApiResponse<T>`: a list of items, or the response shape changed. */
+/** `ApiResponse<T>`: a `data` list, or the response shape changed. */
 export function itemsOf<T>(value: unknown, what: string): ApiResponse<T> {
   const response = value as Partial<ApiResponse<T>> | null;
 
-  if (typeof response !== 'object' || response === null || !Array.isArray(response.items)) {
+  if (typeof response !== 'object' || response === null || !Array.isArray(response.data)) {
     throw invalid(`MangaFire ${what} response has no item list`);
   }
 
   return response as ApiResponse<T>;
 }
 
-function integer(value: unknown, field: string): string {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw invalid(`MangaFire ${field} must be an integer`);
+function apiId(value: unknown, field: string): string {
+  if (typeof value !== 'string' || !API_ID.test(value)) throw invalid(`MangaFire ${field} is invalid`);
 
-  return String(value);
+  return value;
 }
 
 function finite(value: unknown, field: string): number {
@@ -108,7 +114,7 @@ export function chapterNumberText(value: number): string {
   return String(value);
 }
 
-/** The canonical work path upstream stores: `/title/{hid}-{slug}`. */
+/** The canonical work path upstream stores: `/title/{id}-{slug}`. */
 export function titlePath(hid: string, slug?: string | null): string {
   return `/title/${hid}${slug ? `-${slug}` : ''}`;
 }
@@ -116,7 +122,7 @@ export function titlePath(hid: string, slug?: string | null): string {
 const cover = (poster: PosterDto | null | undefined) => poster?.large ?? poster?.medium ?? poster?.small ?? undefined;
 
 export function toManga(dto: MangaDto, sourceId: string, site: string): Manga {
-  const hid = sourceIdText(dto.hid, 'hid');
+  const hid = apiId(dto.id, 'title id');
   const coverUrl = cover(dto.poster);
 
   return {
@@ -143,15 +149,6 @@ const STATUS: Record<string, NonNullable<Manga['status']>> = {
   discontinued: 'cancelled',
 };
 
-/** The link names of upstream `LINK_NAMES`, in the order the API sends the keys. */
-const LINK_NAMES: Readonly<Record<string, string>> = {
-  mal: 'MyAnimeList',
-  al: 'AniList',
-  mu: 'MangaUpdates',
-  md: 'MangaDex',
-  mb: 'MangaBaka',
-};
-
 /** `BigDecimal(value).setScale(2, HALF_UP).stripTrailingZeros()` for the positive scores the API sends. */
 function ratingText(value: number): string {
   return String(Number(`${Math.round(Number(`${value}e2`))}e-2`));
@@ -159,24 +156,26 @@ function ratingText(value: number): string {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The rating with its votes, only when someone voted, as upstream `rating(rating.takeIf { ratingCount > 0 })`. */
-function ratingLine(dto: MangaDetailsDto): string | undefined {
-  const { rating, ratingCount } = dto;
+/** The average with its votes, only when someone voted, as upstream `rating(rating.takeIf { it.count > 0 }?.average)`. */
+function ratingLine(rating: unknown): string | undefined {
+  if (!isRecord(rating)) return undefined;
+  const { average, count } = rating;
 
-  if (typeof rating !== 'number' || !Number.isFinite(rating)) return undefined;
-  if (typeof ratingCount !== 'number' || !Number.isSafeInteger(ratingCount) || ratingCount <= 0) return undefined;
+  if (typeof average !== 'number' || !Number.isFinite(average)) return undefined;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count <= 0) return undefined;
 
-  return `Rating: ${ratingText(rating)}/10 (${ratingCount} ${ratingCount === 1 ? 'vote' : 'votes'})`;
+  return `Rating: ${ratingText(average)}/10 (${count} ${count === 1 ? 'vote' : 'votes'})`;
 }
 
-/** Upstream `links`: known site links of the `links` object; an empty array (no links) or any other shape adds none. */
+/** Upstream `links(links.map { it.name to it.url })`: every link with a name and an address, in API order. */
 function siteLinks(links: unknown): string[] {
-  if (!isRecord(links)) return [];
+  if (!Array.isArray(links)) return [];
 
-  return Object.entries(links).flatMap(([key, url]) => {
-    const name = Object.hasOwn(LINK_NAMES, key) ? LINK_NAMES[key] : undefined;
+  return links.flatMap((link) => {
+    if (!isRecord(link)) return [];
+    const { name, url } = link;
 
-    return name && typeof url === 'string' && url.trim() ? [`- ${name}: ${url.trim()}`] : [];
+    return typeof name === 'string' && name.trim() && typeof url === 'string' && url.trim() ? [`- ${name.trim()}: ${url.trim()}`] : [];
   });
 }
 
@@ -192,28 +191,29 @@ export function alternateTitles(value: unknown): string[] {
  * synopsis paragraphs, then the site links. Alternative titles go to `alternateTitles` instead.
  */
 export function detailsDescription(dto: MangaDetailsDto): string {
-  const header = [ratingLine(dto), typeof dto.year === 'number' && Number.isSafeInteger(dto.year) ? `Year: ${dto.year}` : undefined].filter(
-    (line): line is string => line !== undefined,
-  );
+  const header = [
+    ratingLine(dto.rating),
+    typeof dto.year === 'number' && Number.isSafeInteger(dto.year) ? `Year: ${dto.year}` : undefined,
+  ].filter((line): line is string => line !== undefined);
   const links = siteLinks(dto.links);
 
-  return [header.join('\n'), dto.synopsisHtml ? synopsis(dto.synopsisHtml) : '', links.length ? `Links:\n${links.join('\n')}` : '']
+  return [header.join('\n'), dto.synopsis_html ? synopsis(dto.synopsis_html) : '', links.length ? `Links:\n${links.join('\n')}` : '']
     .filter(Boolean)
     .join('\n\n');
 }
 
 export function toMangaDetails(dto: MangaDetailsDto, sourceId: string, site: string): Manga {
-  const titles = (entities: EntityDto[] | null | undefined) => (entities ?? []).map((entity) => sourceIdText(entity.title, 'entity title'));
-  const authors = titles(dto.authors);
-  const artists = titles(dto.artists);
+  const names = (entities: EntityDto[] | null | undefined) => (entities ?? []).map((entity) => sourceIdText(entity.name, 'entity name'));
+  const authors = names(dto.authors);
+  const artists = names(dto.artists);
   const genres = [
     ...(dto.type ? [dto.type.charAt(0).toUpperCase() + dto.type.slice(1)] : []),
-    ...titles(dto.genres),
-    ...titles(dto.demographics),
-    ...titles(dto.themes),
+    ...names(dto.genres),
+    ...names(dto.demographics),
+    ...names(dto.themes),
   ];
   const description = detailsDescription(dto);
-  const alternates = alternateTitles(dto.altTitles);
+  const alternates = alternateTitles(dto.alt_titles);
 
   return {
     ...toManga(dto, sourceId, site),
@@ -226,8 +226,9 @@ export function toMangaDetails(dto: MangaDetailsDto, sourceId: string, site: str
   };
 }
 
+/** `VolumeDto.toSChapter`: `Vol. {number}` with the name after it; the reader page is `{work}/volume/{id}`. */
 export function toVolumeChapter(dto: VolumeDto, manga: Manga, mangaUrl: string): Chapter {
-  const volumeId = integer(dto.id, 'volume id');
+  const volumeId = apiId(dto.id, 'volume id');
   const number = chapterNumberText(finite(dto.number, 'volume number'));
 
   return {
@@ -237,13 +238,13 @@ export function toVolumeChapter(dto: VolumeDto, manga: Manga, mangaUrl: string):
     name: `Vol. ${number}${dto.name?.trim() ? ` - ${dto.name}` : ''}`,
     number,
     url: `${mangaUrl}/volume/${volumeId}`,
-    metadata: { kind: 'volume', volumeId },
+    metadata: { kind: 'volume', volumeId, api: REFERENCE_API },
   };
 }
 
 /** `ChapterDto.toSChapter`: the site's number, `Ch. {number}` with the name after it, the type as scanlator. */
-export function toChapter(dto: ChapterDto, manga: Manga, mangaUrl: string, langCode: string): Chapter {
-  const chapterId = integer(dto.id, 'chapter id');
+export function toChapter(dto: ChapterDto, manga: Manga, mangaUrl: string): Chapter {
+  const chapterId = apiId(dto.id, 'chapter id');
   const number = chapterNumberText(finite(dto.number, 'chapter number'));
   const chapter: Chapter = {
     sourceId: manga.sourceId,
@@ -252,12 +253,12 @@ export function toChapter(dto: ChapterDto, manga: Manga, mangaUrl: string, langC
     name: `Ch. ${number}${dto.name?.trim() ? ` - ${dto.name}` : ''}`,
     number,
     ...(typeof dto.type === 'string' && dto.type.trim() ? { scanlator: dto.type } : {}),
-    url: `${mangaUrl}/${chapterId}-chapter-${number}-${langCode}`,
-    metadata: { kind: 'chapter', chapterId, urlNumber: number },
+    url: `${mangaUrl}/chapter/${chapterId}`,
+    metadata: { kind: 'chapter', chapterId, api: REFERENCE_API },
   };
 
-  if (dto.createdAt !== undefined && dto.createdAt !== null) {
-    const date = new Date(finite(dto.createdAt, 'chapter date') * 1000);
+  if (dto.created_at !== undefined && dto.created_at !== null) {
+    const date = new Date(finite(dto.created_at, 'chapter date') * 1000);
 
     if (Number.isNaN(date.getTime())) throw invalid('MangaFire chapter date is out of range');
     chapter.uploadedAt = date.toISOString();

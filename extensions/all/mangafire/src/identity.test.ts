@@ -52,8 +52,9 @@ describe('MangaFire upstream identity', () => {
     for (const source of Object.values(sources)) expect(source.manifest.capabilities.upstreamIdentity).toBe('offline');
   });
 
-  // URL samples of a real Komikku backup (older `/manga/{slug}.{hid}` site form, still read by the pinned getHid).
-  it('converts the pt-BR backup works and chapters', async () => {
+  // URL samples of a real Komikku backup (older `/manga/{slug}.{hid}` site form, still read by the pinned getHid). Their
+  // numeric chapter IDs belong to the API the site replaced, so only the works are recognised.
+  it('converts the pt-BR backup works and leaves chapters of earlier API generations unmatched', async () => {
     const { works } = await offline('pt-br.mangafire').upstreamIdentity!.toLocal({
       works: [
         {
@@ -63,8 +64,6 @@ describe('MangaFire upstream identity', () => {
           chapters: [
             { url: '/manga/gachiakutaa.1n2xq/7433683-chapter-169-pt-br' },
             { url: '/manga/gachiakutaa.1n2xq/7343360-chapter-167.2-pt-br' },
-            { url: '/manga/gachiakutaa.1n2xq/7433684-chapter-170-en' },
-            { url: '/manga/other-work.zz9/7433685-chapter-171-pt-br' },
             { url: '/read/gachiakutaa.1n2xq/pt-br/chapter-169' },
           ],
         },
@@ -81,22 +80,20 @@ describe('MangaFire upstream identity', () => {
         key: 'w1',
         manga: { id: '1n2xq', url: `${SITE}/title/1n2xq`, metadata: { hid: '1n2xq' }, title: 'Gachiakuta' },
         chapters: [
-          { url: '/manga/gachiakutaa.1n2xq/7433683-chapter-169-pt-br', chapter: { id: '7433683' } },
-          { url: '/manga/gachiakutaa.1n2xq/7343360-chapter-167.2-pt-br', chapter: { id: '7343360' } },
-          { url: '/manga/gachiakutaa.1n2xq/7433684-chapter-170-en', unmatched: true },
-          { url: '/manga/other-work.zz9/7433685-chapter-171-pt-br', unmatched: true },
+          { url: '/manga/gachiakutaa.1n2xq/7433683-chapter-169-pt-br', unmatched: true },
+          { url: '/manga/gachiakutaa.1n2xq/7343360-chapter-167.2-pt-br', unmatched: true },
           { url: '/read/gachiakutaa.1n2xq/pt-br/chapter-169', unmatched: true },
         ],
       },
       {
         key: 'w2',
         manga: { id: '9o8', url: `${SITE}/title/9o8`, metadata: { hid: '9o8' } },
-        chapters: [{ url: '/manga/tate-no-yuusha-no-nariagarii.9o8/4822455-chapter-107-pt-br', chapter: { id: '4822455' } }],
+        chapters: [{ url: '/manga/tate-no-yuusha-no-nariagarii.9o8/4822455-chapter-107-pt-br', unmatched: true }],
       },
     ]);
   });
 
-  it('converts the en backup work and the pinned revision URL forms', async () => {
+  it('converts the chapter and volume URLs the pinned revision stores', async () => {
     const { works } = await offline('en.mangafire').upstreamIdentity!.toLocal({
       works: [
         {
@@ -107,7 +104,14 @@ describe('MangaFire upstream identity', () => {
         {
           key: 'w2',
           url: `${SITE}/title/abc12-synthetic-title`,
-          chapters: [{ url: '/title/abc12-synthetic-title/9003-chapter-12.5-en' }, { url: '/title/abc12-synthetic-title/volume/501' }],
+          chapters: [
+            { url: 'c9003' },
+            { url: 'volume/v501' },
+            { url: '/title/abc12-synthetic-title/9003-chapter-12.5-en' },
+            { url: '/title/abc12-synthetic-title/volume/501' },
+            { url: 'chapter/c9003' },
+            { url: 'volume/' },
+          ],
         },
       ],
     });
@@ -115,26 +119,30 @@ describe('MangaFire upstream identity', () => {
     expect(works[0]).toEqual({
       key: 'w1',
       manga: { id: 'xrkv3', url: `${SITE}/title/xrkv3`, metadata: { hid: 'xrkv3' } },
-      chapters: [{ url: '/manga/mizu-zokusei-no-mahoutsukaii.xrkv3/7050839-chapter-40-en', chapter: { id: '7050839' } }],
+      chapters: [{ url: '/manga/mizu-zokusei-no-mahoutsukaii.xrkv3/7050839-chapter-40-en', unmatched: true }],
     });
     expect(works[1]!.manga?.id).toBe('abc12');
     expect(works[1]!.chapters).toEqual([
-      { url: '/title/abc12-synthetic-title/9003-chapter-12.5-en', chapter: { id: '9003' } },
-      { url: '/title/abc12-synthetic-title/volume/501', chapter: { id: 'volume-501' } },
+      { url: 'c9003', chapter: { id: 'c9003' } },
+      { url: 'volume/v501', chapter: { id: 'volume-v501' } },
+      { url: '/title/abc12-synthetic-title/9003-chapter-12.5-en', unmatched: true },
+      { url: '/title/abc12-synthetic-title/volume/501', unmatched: true },
+      { url: 'chapter/c9003', unmatched: true },
+      { url: 'volume/', unmatched: true },
     ]);
   });
 
   it('returns unrecognized works as unmatched', async () => {
     const { works } = await offline('en.mangafire').upstreamIdentity!.toLocal({
       works: [
-        { key: 'a', url: '/manga/no-hid-here', chapters: [{ url: '/manga/no-hid-here/1-chapter-1-en' }] },
+        { key: 'a', url: '/manga/no-hid-here', chapters: [{ url: 'c1' }] },
         { key: 'b', url: 'https://example.com/manga/gachiakutaa.1n2xq', chapters: [] },
         { key: 'c', url: '/filter?keyword=x', chapters: [] },
       ],
     });
 
     expect(works).toEqual([
-      { key: 'a', manga: null, chapters: [{ url: '/manga/no-hid-here/1-chapter-1-en', unmatched: true }] },
+      { key: 'a', manga: null, chapters: [{ url: 'c1', unmatched: true }] },
       { key: 'b', manga: null, chapters: [] },
       { key: 'c', manga: null, chapters: [] },
     ]);
@@ -149,7 +157,7 @@ describe('MangaFire upstream identity', () => {
       metadata: { hid: '1n2xq' },
       ...overrides,
     });
-    const chapter = (id: string, metadata: Chapter['metadata'] = {}, mangaId = '1n2xq'): Chapter => ({
+    const chapter = (id: string, metadata: Chapter['metadata'] = { api: 'v2' }, mangaId = '1n2xq'): Chapter => ({
       sourceId: 'pt-br.mangafire',
       id,
       mangaId,
@@ -163,19 +171,19 @@ describe('MangaFire upstream identity', () => {
           key: 'w1',
           manga: manga({}),
           chapters: [
+            chapter('6054np9', { kind: 'chapter', chapterId: '6054np9', api: 'v2' }),
+            chapter('volume-055dq4', { kind: 'volume', volumeId: '055dq4', api: 'v2' }),
             chapter('7433683', { kind: 'chapter', chapterId: '7433683', urlNumber: '169' }),
-            chapter('7343360', { kind: 'chapter', chapterId: '7343360', urlNumber: '167.2' }),
-            chapter('4822455'),
             chapter('volume-601', { kind: 'volume', volumeId: '601' }),
-            chapter('7433683', { urlNumber: '169' }, 'other'),
+            chapter('6054np9', { api: 'v2' }, 'other'),
           ],
         },
         {
           key: 'w2',
           manga: manga({ url: `${SITE}/title/1n2xq-gachiakutaa`, metadata: { hid: '1n2xq', slug: 'gachiakutaa' } }),
-          chapters: [chapter('7433683', { urlNumber: '169' })],
+          chapters: [chapter('dmxn72k')],
         },
-        { key: 'w3', manga: manga({ id: 'bad/id' }), chapters: [chapter('1', { urlNumber: '1' }, 'bad/id')] },
+        { key: 'w3', manga: manga({ id: 'bad/id' }), chapters: [chapter('c1', { api: 'v2' }, 'bad/id')] },
       ],
     });
 
@@ -184,19 +192,15 @@ describe('MangaFire upstream identity', () => {
         key: 'w1',
         url: '/title/1n2xq',
         chapters: [
-          { id: '7433683', url: '/title/1n2xq/7433683-chapter-169-pt-br' },
-          { id: '7343360', url: '/title/1n2xq/7343360-chapter-167.2-pt-br' },
-          { id: '4822455', url: null },
-          { id: 'volume-601', url: '/title/1n2xq/volume/601' },
+          { id: '6054np9', url: '6054np9' },
+          { id: 'volume-055dq4', url: 'volume/055dq4' },
           { id: '7433683', url: null },
+          { id: 'volume-601', url: null },
+          { id: '6054np9', url: null },
         ],
       },
-      {
-        key: 'w2',
-        url: '/title/1n2xq-gachiakutaa',
-        chapters: [{ id: '7433683', url: '/title/1n2xq-gachiakutaa/7433683-chapter-169-pt-br' }],
-      },
-      { key: 'w3', url: null, chapters: [{ id: '1', url: null }] },
+      { key: 'w2', url: '/title/1n2xq-gachiakutaa', chapters: [{ id: 'dmxn72k', url: 'dmxn72k' }] },
+      { key: 'w3', url: null, chapters: [{ id: 'c1', url: null }] },
     ]);
 
     const { works: roundTrip } = await offline('pt-br.mangafire').upstreamIdentity!.toLocal({
@@ -204,10 +208,6 @@ describe('MangaFire upstream identity', () => {
     });
 
     expect(roundTrip[0]!.manga?.id).toBe('1n2xq');
-    expect(roundTrip[0]!.chapters.map((entry) => ('chapter' in entry ? entry.chapter.id : null))).toEqual([
-      '7433683',
-      '7343360',
-      'volume-601',
-    ]);
+    expect(roundTrip[0]!.chapters.map((entry) => ('chapter' in entry ? entry.chapter.id : null))).toEqual(['6054np9', 'volume-055dq4']);
   });
 });

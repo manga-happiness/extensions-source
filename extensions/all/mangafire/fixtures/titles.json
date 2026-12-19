@@ -1,12 +1,20 @@
 {
-  "items": [
+  "data": [
     {
-      "hid": "abc12",
+      "id": "abc12",
       "slug": "synthetic-title",
+      "url": "/title/abc12-synthetic-title",
       "title": "Synthetic Title",
-      "poster": { "small": "https://static.mangafire.test/abc12-small.jpg", "medium": "https://static.mangafire.test/abc12-medium.jpg" }
+      "type": "manga",
+      "status": "releasing",
+      "content_rating": "safe",
+      "poster": {
+        "small": "https://static.mangafire.test/abc12-small.jpg",
+        "medium": "https://static.mangafire.test/abc12-medium.jpg",
+        "large": null
+      }
     },
-    { "hid": "def34", "title": "Second Synthetic Work" }
+    { "id": "def34", "slug": null, "title": "Second Synthetic Work", "poster": null }
   ],
-  "meta": { "lastPage": 3, "hasNext": true }
+  "meta": { "page": 1, "limit": 50, "has_more": true }
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../ChallengeSolverInterceptor.kt,
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
 // Changes: the shape-selecting captcha (403 `{"error":"captcha_required"}`) is resolved through the SDK
 // browser verification (`SourceContext.browser.resolve`) by a person, never by an own WebView, OpenCV
 // solver or injected script; concurrent requests share one verification, and the request is retried once.

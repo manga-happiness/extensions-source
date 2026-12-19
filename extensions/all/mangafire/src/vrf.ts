@@ -1,122 +1,52 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../VrfSigner.kt,
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
-// Changes: pure TypeScript signer (no Android Base64 or OkHttp interceptor); the source builds each
-// `/api/` URL with its sorted query and `vrf` parameter before handing it to the SDK transport.
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// Changes: Web Crypto HMAC-SHA256 and AES-GCM plus `DecompressionStream('deflate-raw')` instead of the
+// Android Base64, keiyoushi.utils and an OkHttp interceptor; the source builds each `/api/` URL with its
+// `vrf` from the injected clock before handing it to the SDK transport, reads encrypted bodies within a
+// byte bound and fails with typed errors (`UNSUPPORTED_CAPABILITY` without Web Crypto or deflate-raw).
+import { SourceError } from '@manga-happiness/extractor-sdk';
 
-const TABLE_1 =
-  'yINlmUNho8VYJT+ibTIP+9ESiULpVEtMOoD6U6lRE0R/xwXo/Xp9NrUgC4cw/Lmo33vUyjUE40kUoEWIr/fxfNNcq2s79ShQ5NhNrFnJ4hXPwOu/SuXzIbuTQKGFvfm08E9jvCfqAtoDqvQq3dVWPQFmJjgvkISBeXY3BgANR+yVnjGbcxZ47d6kLNfZPIayTq3/YGySb1KuVZodWp/WGNAO5pfMcpaK53Hhs0allBszaMaxuouOwdxbwgxIw6YunSsXjI05Yi0j9j4eHKfSXR8Ifo/Od+8iamRfCXTyvm7NGRGYdcQ0ywcK/u6RXhrbcCm4t2eCtrDgQVecJGkQ+A==';
-const KEY_1 = '0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA=';
-const TABLE_2 =
-  'IUFltCxD3Oc2cwCgkJffthaOg9cgPUb0LgW6H/VtfcF0kc5F25t+aWj6JH9VOhOaY0rAFdUxlDnl5BLNvwEJvQtP5qcw7vdb/K+chnbwnspSHT8mz5lqwz41TezG0hkO06FTjJZhsyNuFLDpD2ZZxQj/QIRcF90zpmQ7Byu483WsQqUE0C342HL+JXngRB6fRzxRyVTaKu83h7UYTJ0QMt6ixFh6S3F8gqkKwrGTL3jHNBsD45UnifK8+RGtishQV2K3rujLKEkiZxpr2dYcudFW4oFsDKhad3CLBvuyTqsCo4B7mL5IKQ1vXo/MOOvq1I1d8ar9X6Ttu5KF4fZgiA==';
-const KEY_2 = 'AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ==';
-const TABLE_3 =
-  'NQHlu1/wVO5EmkwQymF810qqY2xG1k2obcas4Z9mCsPEIFl9pRIjFxbJ7ybMHbBckT5Ton85E0FOeHezbh/mjlEYpmpnlXOS8dgrqeq2KfxImTh1YK9y0PeMNhzA1OQzSY9brYOJq/l2QnE/hwOeZIhPixVSKIUlDb5vLcH6RWKxkIEMuP0bDwIqQ71AJJaEaMJL7A6YtyIwoRT+L5v4aZzodN/0+3nOGsfblFjgxSfPzVDjNFeNl5P26+kEC/8AHgdrpAbt3hHz3HrRN1Y6e+JHgF7ncFWnoF0y3THL1S71WgWGCa6KtSzTCCG58n68nTyj2T3Sshk7utqCtMi/ZQ==';
-const KEY_3 = 'DELOJgPsVaCcblDtTGMdHzM=';
+const SIGN_KEY = '094a0f89c9824dc1c39867de5ad376c0173f4f48554d3bed808732de70132e96';
+const DATA_KEY = 'b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7';
+const IV_SIZE = 12;
+const TAG_SIZE = 16;
+const PERIOD_MS = 10 * 60 * 1000;
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** Bounds of an encrypted body and of the JSON it inflates to; chapter lists of 200 entries are far smaller. */
+export const MAX_ENCRYPTED_BYTES = 8 * 1024 * 1024;
+export const MAX_JSON_BYTES = 32 * 1024 * 1024;
+
 const URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
-function decodeBase64(text: string): Uint8Array {
-  const clean = text.replace(/=+$/, '');
-  const output = new Uint8Array(Math.floor((clean.length * 6) / 8));
-  let buffer = 0;
-  let bits = 0;
-  let at = 0;
+function hexBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(hex.length / 2);
 
-  for (const character of clean) {
-    const value = ALPHABET.indexOf(character);
+  for (let index = 0; index < bytes.length; index++) bytes[index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16);
 
-    if (value < 0) throw new RangeError('Invalid base64 constant');
-    buffer = (buffer << 6) | value;
-    bits += 6;
-
-    if (bits >= 8) {
-      bits -= 8;
-      output[at++] = (buffer >> bits) & 0xff;
-    }
-  }
-
-  return output;
+  return bytes;
 }
 
-/** Base64 with the URL-safe alphabet, no padding and no line wrapping (Android `URL_SAFE | NO_PADDING | NO_WRAP`). */
-function encodeBase64Url(data: Uint8Array): string {
+/** Android `Base64.URL_SAFE`; padding never matters, as the signature keeps only its first 16 characters. */
+function base64Url(bytes: Uint8Array): string {
   let output = '';
-  let index = 0;
 
-  for (; index + 2 < data.length; index += 3) {
-    const value = (data[index]! << 16) | (data[index + 1]! << 8) | data[index + 2]!;
+  for (let index = 0; index < bytes.length; index += 3) {
+    const chunk = (bytes[index]! << 16) | ((bytes[index + 1] ?? 0) << 8) | (bytes[index + 2] ?? 0);
+    const characters = Math.min(4, Math.ceil(((bytes.length - index) * 8) / 6));
 
-    output +=
-      URL_ALPHABET[(value >> 18) & 63]! + URL_ALPHABET[(value >> 12) & 63]! + URL_ALPHABET[(value >> 6) & 63]! + URL_ALPHABET[value & 63]!;
-  }
-
-  if (data.length - index === 1) {
-    const value = data[index]! << 16;
-
-    output += URL_ALPHABET[(value >> 18) & 63]! + URL_ALPHABET[(value >> 12) & 63]!;
-  } else if (data.length - index === 2) {
-    const value = (data[index]! << 16) | (data[index + 1]! << 8);
-
-    output += URL_ALPHABET[(value >> 18) & 63]! + URL_ALPHABET[(value >> 12) & 63]! + URL_ALPHABET[(value >> 6) & 63]!;
+    for (let at = 0; at < characters; at++) output += URL_ALPHABET[(chunk >> (18 - at * 6)) & 63];
   }
 
   return output;
 }
 
-interface Stage {
-  table: Uint8Array;
-  key: Uint8Array;
-  iv: number;
-}
+function subtleCrypto(): SubtleCrypto {
+  const subtle = globalThis.crypto?.subtle;
 
-const STAGES: readonly Stage[] = [
-  { table: decodeBase64(TABLE_1), key: decodeBase64(KEY_1), iv: 0x5a },
-  { table: decodeBase64(TABLE_2), key: decodeBase64(KEY_2), iv: 0x35 },
-  { table: decodeBase64(TABLE_3), key: decodeBase64(KEY_3), iv: 0xba },
-];
+  if (!subtle) throw new SourceError('UNSUPPORTED_CAPABILITY', 'Web Crypto is not available to sign MangaFire API requests');
 
-function encryptStage(data: Uint8Array, { table, key, iv }: Stage): Uint8Array {
-  const output = new Uint8Array(data.length);
-  let previous = iv;
-
-  for (let index = 0; index < data.length; index++) {
-    previous = table[(data[index]! ^ key[index % key.length]! ^ previous) & 0xff]!;
-    output[index] = previous;
-  }
-
-  return output;
-}
-
-/** `VrfSigner.sign`: three chained substitution stages over the UTF-8 bytes, then unpadded URL-safe base64. */
-export function signVrf(path: string): string {
-  let data: Uint8Array = new TextEncoder().encode(path);
-
-  for (const stage of STAGES) data = encryptStage(data, stage);
-
-  return encodeBase64Url(data);
-}
-
-/** The text `VrfSigner` signs: the path without `/api` and the decoded query sorted by key, `[]` keys indexed. */
-export function vrfInput(apiPath: string, params: ReadonlyArray<readonly [string, string]>): string {
-  const sorted = [...params].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
-  let lastKey = '';
-  let index = 0;
-  const query = sorted.map(([key, value]) => {
-    let name = key;
-
-    if (key.endsWith('[]')) {
-      if (lastKey !== key) index = 0;
-      lastKey = key;
-      name = key.replaceAll('[]', `[${index++}]`);
-    }
-
-    return `${name}=${value}`;
-  });
-  const path = apiPath.startsWith('/api') ? apiPath.slice('/api'.length) : apiPath;
-
-  return query.length ? `${path}?${query.join('&')}` : path;
+  return subtle;
 }
 
 /** OkHttp `addQueryParameter` encoding: like `encodeURIComponent`, plus `!'()~`. */
@@ -124,13 +54,117 @@ function encodeQueryComponent(value: string): string {
   return encodeURIComponent(value).replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
-/** The signed API URL: the query rebuilt in sorted order, then `vrf`, as the upstream interceptor sends it. */
-export function signedApiUrl(origin: string, apiPath: string, params: ReadonlyArray<readonly [string, string]> = []): string {
-  if (!apiPath.startsWith('/api/')) throw new RangeError('Only /api/ paths are signed');
-  const sorted = [...params].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
-  const query = [...sorted, ['vrf', signVrf(vrfInput(apiPath, params))] as const]
-    .map(([key, value]) => `${encodeQueryComponent(key)}=${encodeQueryComponent(value)}`)
-    .join('&');
+/** The encoded query of `params` in the order given, as OkHttp builds it. */
+export function encodedQuery(params: ReadonlyArray<readonly [string, string]>): string {
+  return params.map(([key, value]) => `${encodeQueryComponent(key)}=${encodeQueryComponent(value)}`).join('&');
+}
 
-  return `${origin}${apiPath}?${query}`;
+/** The number of 10-minute periods since the epoch, in base 36. */
+export function vrfPeriod(nowMs: number): string {
+  return Math.floor(nowMs / PERIOD_MS).toString(36);
+}
+
+/** `utl.{period}.{first 16 URL-safe base64 characters of HMAC-SHA256("{period}\n{target}")}`. */
+export async function signVrf(target: string, nowMs: number): Promise<string> {
+  const subtle = subtleCrypto();
+  const period = vrfPeriod(nowMs);
+  const key = await subtle.importKey('raw', hexBytes(SIGN_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await subtle.sign('HMAC', key, new TextEncoder().encode(`${period}\n${target}`)));
+
+  return `utl.${period}.${base64Url(mac).slice(0, 16)}`;
+}
+
+/** The signed API URL: the encoded path and query as sent, then `vrf` over both, as the upstream interceptor. */
+export async function signedApiUrl(
+  origin: string,
+  apiPath: string,
+  params: ReadonlyArray<readonly [string, string]>,
+  nowMs: number,
+): Promise<string> {
+  if (!apiPath.startsWith('/api/')) throw new RangeError('Only /api/ paths are signed');
+  const query = encodedQuery(params);
+  const target = query ? `${apiPath}?${query}` : apiPath;
+
+  return `${origin}${target}${query ? '&' : '?'}vrf=${encodeQueryComponent(await signVrf(target, nowMs))}`;
+}
+
+async function boundedBytes(stream: ReadableStream<Uint8Array>, limit: number, what: string): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for (;;) {
+    const item = await reader.read();
+
+    if (item.done) break;
+    size += item.value.byteLength;
+
+    if (size > limit) {
+      await reader.cancel().catch(() => {});
+
+      throw new SourceError('INVALID_RESPONSE', `MangaFire ${what} exceeds ${limit} bytes`);
+    }
+
+    chunks.push(item.value);
+  }
+
+  const bytes = new Uint8Array(size);
+  let at = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+
+  return bytes;
+}
+
+/**
+ * A response the API marked `x-enc: 1` as plain JSON: a 12-byte IV, then AES-GCM (tag last) over raw deflate.
+ * Any other response passes unchanged, as upstream.
+ */
+export async function decryptedResponse(response: Response): Promise<Response> {
+  if (response.headers.get('x-enc') !== '1') return response;
+  if (!response.body) throw new SourceError('INVALID_RESPONSE', 'MangaFire encrypted response has no body');
+  const body = await boundedBytes(response.body, MAX_ENCRYPTED_BYTES, 'encrypted response');
+
+  if (body.byteLength < IV_SIZE + TAG_SIZE) throw new SourceError('INVALID_RESPONSE', 'MangaFire encrypted response is truncated');
+  if (typeof globalThis.DecompressionStream !== 'function') {
+    throw new SourceError('UNSUPPORTED_CAPABILITY', 'deflate-raw decompression is not available to read MangaFire responses');
+  }
+
+  const subtle = subtleCrypto();
+  let compressed: ArrayBuffer;
+
+  try {
+    const key = await subtle.importKey('raw', hexBytes(DATA_KEY), { name: 'AES-GCM' }, false, ['decrypt']);
+
+    compressed = await subtle.decrypt({ name: 'AES-GCM', iv: body.slice(0, IV_SIZE) }, key, body.slice(IV_SIZE));
+  } catch (error) {
+    throw new SourceError('INVALID_RESPONSE', 'MangaFire response could not be decrypted', {}, { cause: error });
+  }
+
+  let json: Uint8Array;
+
+  try {
+    json = await boundedBytes(
+      new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw')),
+      MAX_JSON_BYTES,
+      'response',
+    );
+  } catch (error) {
+    if (error instanceof SourceError) throw error;
+
+    throw new SourceError('INVALID_RESPONSE', 'MangaFire response could not be inflated', {}, { cause: error });
+  }
+
+  const result = new Response(json as Uint8Array<ArrayBuffer>, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: { 'content-type': 'application/json' },
+  });
+
+  Object.defineProperty(result, 'url', { value: response.url });
+
+  return result;
 }

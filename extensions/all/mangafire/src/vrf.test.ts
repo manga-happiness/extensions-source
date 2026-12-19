@@ -1,117 +1,107 @@
 import { describe, expect, it } from 'vitest';
-import { signedApiUrl, signVrf, vrfInput } from './vrf.js';
+import { decryptedResponse, encodedQuery, MAX_ENCRYPTED_BYTES, signedApiUrl, signVrf, vrfPeriod } from './vrf.js';
 
 /**
- * Independent reference of `VrfSigner.sign` at 755aba3059995425eeab7353ea83990c944e5032, transcribed from the
- * Kotlin: three stages `prev = table[(data[i] xor key[i % keySize] xor prev) and 0xFF]`, each starting at its
- * IV, then `Base64.URL_SAFE or NO_PADDING or NO_WRAP`. It uses Node's Buffer, which the source cannot.
+ * Vectors of `VrfSigner` at 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f computed offline with Node's `crypto`
+ * (`createHmac('sha256', key).update(period + '\n' + target).digest('base64url').slice(0, 16)`), which the
+ * source cannot use; the same transcription signed requests the site accepted.
  */
-const STAGES: Array<[string, string, number]> = [
-  [
-    'yINlmUNho8VYJT+ibTIP+9ESiULpVEtMOoD6U6lRE0R/xwXo/Xp9NrUgC4cw/Lmo33vUyjUE40kUoEWIr/fxfNNcq2s79ShQ5NhNrFnJ4hXPwOu/SuXzIbuTQKGFvfm08E9jvCfqAtoDqvQq3dVWPQFmJjgvkISBeXY3BgANR+yVnjGbcxZ47d6kLNfZPIayTq3/YGySb1KuVZodWp/WGNAO5pfMcpaK53Hhs0allBszaMaxuouOwdxbwgxIw6YunSsXjI05Yi0j9j4eHKfSXR8Ifo/Od+8iamRfCXTyvm7NGRGYdcQ0ywcK/u6RXhrbcCm4t2eCtrDgQVecJGkQ+A==',
-    '0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA=',
-    0x5a,
-  ],
-  [
-    'IUFltCxD3Oc2cwCgkJffthaOg9cgPUb0LgW6H/VtfcF0kc5F25t+aWj6JH9VOhOaY0rAFdUxlDnl5BLNvwEJvQtP5qcw7vdb/K+chnbwnspSHT8mz5lqwz41TezG0hkO06FTjJZhsyNuFLDpD2ZZxQj/QIRcF90zpmQ7Byu483WsQqUE0C342HL+JXngRB6fRzxRyVTaKu83h7UYTJ0QMt6ixFh6S3F8gqkKwrGTL3jHNBsD45UnifK8+RGtishQV2K3rujLKEkiZxpr2dYcudFW4oFsDKhad3CLBvuyTqsCo4B7mL5IKQ1vXo/MOOvq1I1d8ar9X6Ttu5KF4fZgiA==',
-    'AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ==',
-    0x35,
-  ],
-  [
-    'NQHlu1/wVO5EmkwQymF810qqY2xG1k2obcas4Z9mCsPEIFl9pRIjFxbJ7ybMHbBckT5Ton85E0FOeHezbh/mjlEYpmpnlXOS8dgrqeq2KfxImTh1YK9y0PeMNhzA1OQzSY9brYOJq/l2QnE/hwOeZIhPixVSKIUlDb5vLcH6RWKxkIEMuP0bDwIqQ71AJJaEaMJL7A6YtyIwoRT+L5v4aZzodN/0+3nOGsfblFjgxSfPzVDjNFeNl5P26+kEC/8AHgdrpAbt3hHz3HrRN1Y6e+JHgF7ncFWnoF0y3THL1S71WgWGCa6KtSzTCCG58n68nTyj2T3Sshk7utqCtMi/ZQ==',
-    'DELOJgPsVaCcblDtTGMdHzM=',
-    0xba,
-  ],
+const VECTORS: Array<[number, string, string]> = [
+  [1797660000000, '/api/v2/titles?keyword=one%20piece&languages%5B%5D=pt-br&page=1&limit=50', 'utl.1s7t0.q-oTQNP2bEQIYz5d'],
+  [1797660000000, '/api/v2/filter-options', 'utl.1s7t0.mF-ibyHEPnji62rC'],
+  [0, '/api/v2/chapters/c9003', 'utl.0.mU3OlRlrIdTJ1zxb'],
+  [1797660599999, '/api/v2/titles/abc12', 'utl.1s7t0.v1tJfHdQFNxDbvdf'],
 ];
 
-function referenceSign(path: string): string {
-  let data = Buffer.from(path, 'utf8');
+/** `{"data":[],"meta":{"has_more":false}}` as the site sends it, built offline with Node `crypto` and `zlib`. */
+const ENCRYPTED = 'AAECAwQFBgcICQoLNx5zOISfi89jkw0V6q1nipsWZRUJrklQcYufvsTSkXPy2UvNMfAw5WVuT6KJLlwX4t4QEQ==';
+const DATA_KEY = 'b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7';
 
-  for (const [tableText, keyText, iv] of STAGES) {
-    const table = Buffer.from(tableText, 'base64');
-    const key = Buffer.from(keyText, 'base64');
-    const out = Buffer.alloc(data.length);
-    let prev = iv;
+const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
-    for (let i = 0; i < data.length; i++) {
-      // Kotlin bytes are signed; `and 0xFF` makes the XOR identical to the unsigned one.
-      prev = table[((data.readInt8(i) ^ key.readInt8(i % key.length) ^ prev) & 0xff) >>> 0]! & 0xff;
-      out[i] = prev;
-    }
+/** The site's `x-enc: 1` body of `json`: a 12-byte IV, then AES-GCM over raw deflate, built with Web APIs. */
+async function encryptedBody(json: string): Promise<Uint8Array<ArrayBuffer>> {
+  const compressed = new Uint8Array(
+    await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer(),
+  );
+  const keyBytes = Uint8Array.from(DATA_KEY.match(/../g)!, (pair) => parseInt(pair, 16));
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, compressed));
+  const body = new Uint8Array(iv.length + sealed.length);
 
-    data = out;
-  }
+  body.set(iv);
+  body.set(sealed, iv.length);
 
-  return data.toString('base64url');
+  return body;
 }
 
-const PATHS = [
-  '/titles/1n2xq',
-  '/titles?languages[0]=en&limit=50&order[views_30d]=desc&page=1',
-  '/chapters/7433683',
-  "/titles?keyword=ação ~!*'()&languages[0]=pt-br&limit=50&page=2",
-  '/titles/1n2xq/chapters?language=pt-br&limit=200&order=desc&page=1&sort=number',
-  '/titles/1n2xq/volumes',
-  '',
-];
+describe('MangaFire VRF', () => {
+  it('matches the offline HMAC vectors and names the 10-minute period in base 36', async () => {
+    for (const [now, target, vrf] of VECTORS) expect(await signVrf(target, now)).toBe(vrf);
 
-describe('MangaFire VRF signer', () => {
-  it('matches the reference computation of the upstream algorithm', () => {
-    for (const path of PATHS) expect(signVrf(path)).toBe(referenceSign(path));
-
-    for (let length = 0; length < 64; length++) {
-      const path = '/titles?keyword=' + 'ç0/'.repeat(length).slice(0, length);
-
-      expect(signVrf(path)).toBe(referenceSign(path));
-    }
+    expect(vrfPeriod(599999)).toBe('0');
+    expect(vrfPeriod(600000)).toBe('1');
+    expect(vrfPeriod(1797660000000)).toBe('1s7t0');
   });
 
-  it('keeps the vectors computed from the Kotlin transcription', () => {
-    // Computed offline by a third transcription of VrfSigner.kt (Python), not from the network.
-    expect(signVrf('/titles/1n2xq')).toBe('8sK3xtqdFdtXcqUTmw');
-    expect(signVrf('/chapters/7433683')).toBe('8vPRXa1JjvVTxul7Gr6QoNU');
-    expect(signVrf('/titles/1n2xq/volumes')).toBe('8sK3xtqdFdtXcqUTm6zZfZaUjcYS');
-    expect(signVrf('/titles?languages[0]=en&limit=50&order[views_30d]=desc&page=1')).toBe(
-      '8sK3xtqdFZdDWTKuDVd13pWwhD44iM3livd8XbC0A2LleSdV44JJHt-XhAc2dQlCxBg_vIDx03846DWcLw',
-    );
-    expect(signVrf("/titles?keyword=ação ~!*'()&languages[0]=pt-br&limit=50&page=2")).toBe(
-      '8sK3xtqdFZfetBhus6bRAhA20tBy6dh0DuM2gXuJIwWbrGpUsTVEs6KN1YuNKATWQufimIdbG35sXVHB_jYC_g',
-    );
-    expect(signVrf('')).toBe('');
-  });
-
-  it('signs the path without /api and the decoded query sorted by key with indexed [] keys', () => {
-    expect(vrfInput('/api/titles/1n2xq', [])).toBe('/titles/1n2xq');
-    expect(
-      vrfInput('/api/titles', [
+  it('signs the encoded path and query exactly as sent, in insertion order, then appends vrf', async () => {
+    const url = await signedApiUrl(
+      'https://mangafire.to',
+      '/api/v2/titles',
+      [
+        ['keyword', 'one piece'],
+        ['languages[]', 'pt-br'],
         ['page', '1'],
-        ['languages[]', 'en'],
-        ['genres_in[]', '1'],
-        ['keyword', 'a b&c'],
-        ['genres_ex[]', '7'],
-        ['genres_in[]', '78'],
-        ['order[views_30d]', 'desc'],
-        ['languages[]', 'pt-br'],
-      ]),
-    ).toBe(
-      '/titles?genres_ex[0]=7&genres_in[0]=1&genres_in[1]=78&keyword=a b&c&languages[0]=en&languages[1]=pt-br&order[views_30d]=desc&page=1',
+        ['limit', '50'],
+      ],
+      1797660000000,
     );
+
+    expect(url).toBe(
+      'https://mangafire.to/api/v2/titles?keyword=one%20piece&languages%5B%5D=pt-br&page=1&limit=50&vrf=utl.1s7t0.q-oTQNP2bEQIYz5d',
+    );
+    expect(await signedApiUrl('https://mangafire.to', '/api/v2/filter-options', [], 1797660000000)).toBe(
+      'https://mangafire.to/api/v2/filter-options?vrf=utl.1s7t0.mF-ibyHEPnji62rC',
+    );
+    await expect(signedApiUrl('https://mangafire.to', '/title/abc12', [], 0)).rejects.toThrow(RangeError);
   });
 
-  it('rebuilds the query in sorted order and appends the vrf parameter', () => {
-    const url = new URL(
-      signedApiUrl('https://mangafire.to', '/api/titles', [
-        ['keyword', "ação ~!*'()"],
-        ['languages[]', 'pt-br'],
-        ['page', '2'],
-        ['limit', '50'],
-      ]),
+  it('encodes query components like OkHttp addQueryParameter', () => {
+    expect(encodedQuery([['keyword', "a+b & c!'()~ é/?"]])).toBe('keyword=a%2Bb%20%26%20c%21%27%28%29%7E%20%C3%A9%2F%3F');
+  });
+});
+
+describe('MangaFire encrypted responses', () => {
+  it('decrypts the offline vector and bodies sealed like the site', async () => {
+    const offline = await decryptedResponse(new Response(base64Bytes(ENCRYPTED), { headers: { 'x-enc': '1' } }));
+
+    expect(offline.headers.get('content-type')).toBe('application/json');
+    expect(await offline.json()).toEqual({ data: [], meta: { has_more: false } });
+
+    const sealed = await decryptedResponse(
+      new Response(await encryptedBody('{"data":[{"id":"x"}]}'), { status: 200, headers: { 'x-enc': '1' } }),
     );
 
-    expect(url.search).toBe(
-      '?keyword=a%C3%A7%C3%A3o%20%7E%21*%27%28%29&languages%5B%5D=pt-br&limit=50&page=2&vrf=8sK3xtqdFZfetBhus6bRAhA20tBy6dh0DuM2gXuJIwWbrGpUsTVEs6KN1YuNKATWQufimIdbG35sXVHB_jYC_g',
-    );
-    expect([...url.searchParams.keys()]).toEqual(['keyword', 'languages[]', 'limit', 'page', 'vrf']);
-    expect(() => signedApiUrl('https://mangafire.to', '/title/abc12')).toThrow(RangeError);
+    expect(await sealed.json()).toEqual({ data: [{ id: 'x' }] });
+  });
+
+  it('passes responses without x-enc unchanged and refuses corrupt or oversized bodies', async () => {
+    const plain = new Response('{"data":[]}', { headers: { 'content-type': 'application/json' } });
+
+    expect(await decryptedResponse(plain)).toBe(plain);
+
+    const tampered = base64Bytes(ENCRYPTED);
+
+    tampered[20]! ^= 1;
+    await expect(decryptedResponse(new Response(tampered, { headers: { 'x-enc': '1' } }))).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+    await expect(decryptedResponse(new Response(new Uint8Array(10), { headers: { 'x-enc': '1' } }))).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+    await expect(
+      decryptedResponse(new Response(new Uint8Array(MAX_ENCRYPTED_BYTES + 1), { headers: { 'x-enc': '1' } })),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 });

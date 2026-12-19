@@ -1,13 +1,15 @@
 # MangaFire controlled fixtures
 
 Synthetic responses following the pages and DTOs at Keiyoushi commit
-`755aba3059995425eeab7353ea83990c944e5032`. They are deterministic contract/parsing fixtures, not captured
+`8f3b1eaca08074f3f7d10cc036d6a4339461ee6f`. They are deterministic contract/parsing fixtures, not captured
 evidence of current website availability. No credentials or downloaded manga
 content are included.
 
-Files: `titles.json` (title list), `tags.json` (author lookup), `details.json`
-(title details with rating, year, alternative titles and a `links` object),
-`details-without-links.json` (a title whose `links` is an empty array and whose
+Files: `titles.json` (title list), `tags.json` (author/artist lookup), `details.json`
+(title details with rating, year, alternative titles and a `links` list),
+`details-without-links.json` (a title whose `links` list is empty and whose
 rating has no votes), `chapters-page1.json`/`chapters-page2.json` (paged chapters),
 `volumes.json`, `pages.json` and `captcha.json` (the 403 body of the WAF
-captcha). Hosts under `.test` and every title, name and synopsis are invented.
+captcha), all in the `/api/v2/` shape and served unencrypted; tests encrypt them
+the way the site marks `x-enc: 1`. Hosts under `.test` and every title, name and
+synopsis are invented.

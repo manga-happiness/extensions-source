@@ -1,11 +1,12 @@
 {
   "data": {
-    "hid": "abc12",
+    "id": "abc12",
+    "slug": null,
     "title": "Synthetic Title",
     "status": "releasing",
-    "rating": 7,
-    "ratingCount": 0,
-    "altTitles": [],
+    "poster": null,
+    "rating": { "average": 7, "count": 0 },
+    "alt_titles": [],
     "links": []
   }
 }

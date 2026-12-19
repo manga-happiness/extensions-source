@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../MangaFire.kt,
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
-// Changes: standalone TypeScript per-language factories on the public SDK; VRF-signed `/api/` URLs built
-// before the shared transport, the captcha mapped to SDK browser verification, typed errors instead of
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// Changes: standalone TypeScript per-language factories on the public SDK; VRF-signed `/api/v2/` URLs built
+// before the shared transport and encrypted bodies read before parsing, chapter references of earlier
+// API generations refused with a refresh request, the captcha mapped to SDK browser verification, typed errors instead of
 // empty successes, selective update flags, cancellation, shared context quotas (2 requests per second to
 // the site host only, image hosts unthrottled), preferences as SDK definitions (content rating as one switch
 // per rating) and no automatic captcha solving.
@@ -30,11 +31,22 @@ import type {
   SourceManifest,
 } from '@manga-happiness/extractor-sdk';
 import { CaptchaVerification, isCaptchaRequired } from './challenge.js';
-import { itemsOf, invalid, mergeChapters, titlePath, toChapter, toManga, toMangaDetails, toVolumeChapter } from './dto.js';
+import {
+  API_ID,
+  itemsOf,
+  invalid,
+  mergeChapters,
+  REFERENCE_API,
+  titlePath,
+  toChapter,
+  toManga,
+  toMangaDetails,
+  toVolumeChapter,
+} from './dto.js';
 import type { ChapterDto, MangaDetailsDto, MangaDto, PagesResponse, TagDto, VolumeDto } from './dto.js';
 import { CONTENT_RATINGS, filterDefinitions, filterParams } from './filters.js';
 import { mangaFireIdentity } from './identity.js';
-import { signedApiUrl } from './vrf.js';
+import { decryptedResponse, signedApiUrl } from './vrf.js';
 
 export const SITE = 'https://mangafire.to';
 const SITE_HOST = new URL(SITE).hostname;
@@ -87,7 +99,13 @@ export const PREFERENCES: PreferenceDefinition[] = [
   },
 ];
 
-const HID = /^[A-Za-z0-9]+$/;
+const HID = API_ID;
+const VOLUME_REFERENCE = /^volume-([A-Za-z0-9]+)$/;
+
+interface AuthorTag {
+  param: 'authors[]' | 'artists[]';
+  id: string;
+}
 
 export const createMangaFireSource =
   (manifest: SourceManifest): SourceFactory =>
@@ -105,11 +123,16 @@ export const createMangaFireSource =
       const contentRating = CONTENT_RATINGS.filter((rating) => preferences[ratingPreference(rating)] === true);
       const filters = filterDefinitions(contentRating);
       const verification = new CaptchaVerification(context, SITE);
-      const authorIds = new Map<string, string | null>();
+      const authorTags = new Map<string, AuthorTag | null>();
 
       const api = async <T>(path: string, params: Params, options: OperationOptions, pageUrl: string): Promise<T> => {
-        const url = signedApiUrl(SITE, path, params);
-        const send = () => context.http.request({ url, headers: API_HEADERS, ...(options.signal ? { signal: options.signal } : {}) });
+        // Signed again for each attempt: the signature names the current 10-minute period.
+        const send = async () =>
+          context.http.request({
+            url: await signedApiUrl(SITE, path, params, context.clock.now()),
+            headers: API_HEADERS,
+            ...(options.signal ? { signal: options.signal } : {}),
+          });
         const failure = (status: number) =>
           new SourceError('HTTP_ERROR', 'MangaFire API request failed', { url: `${SITE}${path}`, status });
         let response = await send();
@@ -138,16 +161,16 @@ export const createMangaFireSource =
           throw failure(response.status);
         }
 
-        return readSourceJson<T>(response, `${SITE}${path}`);
+        return readSourceJson<T>(await decryptedResponse(response), `${SITE}${path}`);
       };
 
       const mangaList = async (params: Params, page: number, options: OperationOptions): Promise<MangasPage> => {
-        const data = itemsOf<MangaDto>(await api<unknown>('/api/titles', params, options, `${SITE}/`), 'title list');
+        const data = itemsOf<MangaDto>(await api<unknown>('/api/v2/titles', params, options, `${SITE}/`), 'title list');
 
         return {
-          items: data.items.map((item) => toManga(item, manifest.id, SITE)),
+          items: data.data.map((item) => toManga(item, manifest.id, SITE)),
           page,
-          hasNextPage: data.meta?.hasNext === true,
+          hasNextPage: data.meta?.has_more === true,
         };
       };
       const listParams = (order: string, page: number): Params => [
@@ -155,30 +178,31 @@ export const createMangaFireSource =
         ['languages[]', langCode],
         ['page', String(page)],
         ['limit', LIMIT],
-        ...contentRating.map((rating): [string, string] => ['content_rating[]', rating]),
+        ...contentRating.map((rating): [string, string] => ['content_ratings[]', rating]),
       ];
-      const authorId = async (query: string, options: OperationOptions): Promise<string | null> => {
-        if (authorIds.has(query)) {
-          const cached = authorIds.get(query)!;
+      /** The first author or artist tag of a name, searched as `authors[]` or `artists[]` by its type. */
+      const authorTag = async (query: string, options: OperationOptions): Promise<AuthorTag | null> => {
+        if (authorTags.has(query)) {
+          const cached = authorTags.get(query)!;
 
           // Keep the most recently used names, like the upstream access-ordered cache.
-          authorIds.delete(query);
-          authorIds.set(query, cached);
+          authorTags.delete(query);
+          authorTags.set(query, cached);
 
           return cached;
         }
 
-        const response = await api<{ data?: TagDto[] }>('/api/tags', [['keyword', query]], options, `${SITE}/`);
+        const response = await api<{ data?: TagDto[] }>('/api/v2/tags', [['keyword', query]], options, `${SITE}/`);
 
         if (!Array.isArray(response?.data)) throw invalid('MangaFire tag response has no tag list');
         const tag = response.data!.find((entry) => entry.type === 'author' || entry.type === 'artist');
-        const id = tag ? String(tag.id) : null;
+        const found: AuthorTag | null = tag ? { param: tag.type === 'artist' ? 'artists[]' : 'authors[]', id: String(tag.id) } : null;
 
-        authorIds.set(query, id);
+        authorTags.set(query, found);
 
-        if (authorIds.size > AUTHOR_CACHE_SIZE) authorIds.delete(authorIds.keys().next().value!);
+        if (authorTags.size > AUTHOR_CACHE_SIZE) authorTags.delete(authorTags.keys().next().value!);
 
-        return id;
+        return found;
       };
       const check = (reference: { sourceId: string }) => {
         if (reference.sourceId !== manifest.id) throw new SourceError('INVALID_ARGUMENT', 'Reference belongs to another source');
@@ -196,49 +220,47 @@ export const createMangaFireSource =
         return `${SITE}${titlePath(hidOf(manga), slug)}`;
       };
 
-      const fetchAllChapters = async (manga: Manga, options: OperationOptions): Promise<ChapterDto[]> => {
+      /** `fetchAllPages`: every page of a list in the source language, newest first, the rest after the first. */
+      const fetchAllPages = async <T>(manga: Manga, list: 'chapters' | 'volumes', options: OperationOptions): Promise<T[]> => {
         const hid = hidOf(manga);
         const page = (number: number) =>
           api<unknown>(
-            `/api/titles/${hid}/chapters`,
+            `/api/v2/titles/${hid}/${list}`,
             [
               ['language', langCode],
-              ['sort', 'number'],
               ['order', 'desc'],
               ['page', String(number)],
               ['limit', CHAPTER_LIMIT],
+              ['with_total', '1'],
             ],
             options,
             workPage(manga),
-          ).then((value) => itemsOf<ChapterDto>(value, 'chapter list'));
+          ).then((value) => itemsOf<T>(value, list === 'chapters' ? 'chapter list' : 'volume list'));
         const first = await page(1);
-        const lastPage = first.meta?.lastPage ?? 1;
+        const lastPage = first.meta?.last_page ?? 1;
 
-        if (!Number.isSafeInteger(lastPage) || lastPage < 1) throw invalid('MangaFire chapter list has an invalid last page');
+        if (!Number.isSafeInteger(lastPage) || lastPage < 1) throw invalid(`MangaFire ${list} list has an invalid last page`);
         const rest = await Promise.all(Array.from({ length: lastPage - 1 }, (_, index) => page(index + 2)));
 
-        return [first, ...rest].flatMap((response) => response.items);
+        return [first, ...rest].flatMap((response) => response.data);
       };
       /** Volumes of the source language when preferred, else (or without any) every chapter, merged when asked. */
       const fetchChapters = async (manga: Manga, options: OperationOptions): Promise<Chapter[]> => {
         const base = mangaBase(manga);
 
         if (preferences.showAsVolumes === true) {
-          const volumes = itemsOf<VolumeDto>(
-            await api<unknown>(`/api/titles/${hidOf(manga)}/volumes`, [], options, workPage(manga)),
-            'volume list',
-          ).items.filter((volume) => volume.language === langCode);
+          const volumes = await fetchAllPages<VolumeDto>(manga, 'volumes', options);
 
           if (volumes.length) return volumes.map((volume) => toVolumeChapter(volume, manga, base));
         }
 
-        const chapters = (await fetchAllChapters(manga, options)).map((chapter) => toChapter(chapter, manga, base, langCode));
+        const chapters = (await fetchAllPages<ChapterDto>(manga, 'chapters', options)).map((chapter) => toChapter(chapter, manga, base));
 
         return preferences.mergeChapters === true ? mergeChapters(chapters, preferences.preferOfficial === true) : chapters;
       };
 
       return {
-        upstreamIdentity: mangaFireIdentity(SITE, langCode),
+        upstreamIdentity: mangaFireIdentity(SITE),
         async getPopularManga(page, options = {}) {
           positivePage(page);
 
@@ -253,13 +275,13 @@ export const createMangaFireSource =
           const page = positivePage(input.page);
           const values = resolveFilters(filters, (input.filters ?? {}) as Record<string, JsonValue>);
           const author = typeof values.author === 'string' ? values.author.trim() : '';
-          let authorTag: string | null = null;
+          let tag: AuthorTag | null = null;
 
           if (author) {
-            authorTag = await authorId(author, options);
+            tag = await authorTag(author, options);
 
             // Upstream answers an author with no tag as a page without results.
-            if (authorTag === null) return { items: [], page, hasNextPage: false };
+            if (tag === null) return { items: [], page, hasNextPage: false };
           }
 
           const query = input.query?.trim() ?? '';
@@ -268,7 +290,7 @@ export const createMangaFireSource =
             ['languages[]', langCode],
             ['page', String(page)],
             ['limit', LIMIT],
-            ...(authorTag ? [['authors[]', authorTag] as [string, string]] : []),
+            ...(tag ? [[tag.param, tag.id] as [string, string]] : []),
             ...filterParams(values),
           ];
 
@@ -285,7 +307,7 @@ export const createMangaFireSource =
           const hid = hidOf(input.manga);
           const [details, chapters] = await Promise.all([
             input.fetchDetails
-              ? api<{ data?: MangaDetailsDto }>(`/api/titles/${hid}`, [], options, workPage(input.manga)).then((value) => {
+              ? api<{ data?: MangaDetailsDto }>(`/api/v2/titles/${hid}`, [], options, workPage(input.manga)).then((value) => {
                   if (typeof value?.data !== 'object' || value.data === null) throw invalid('MangaFire title response has no data');
 
                   return toMangaDetails(value.data, manifest.id, SITE);
@@ -298,16 +320,17 @@ export const createMangaFireSource =
         },
         async getPageList(chapter, options = {}): Promise<Page[]> {
           check(chapter);
-          const volume = /^volume-(\d+)$/.exec(chapter.id)?.[1];
+          const volume = VOLUME_REFERENCE.exec(chapter.id)?.[1];
 
-          if (!volume && !/^\d+$/.test(chapter.id)) {
+          // Upstream "Refresh manga": IDs of earlier API generations name chapters the site no longer serves.
+          if (chapter.metadata?.api !== REFERENCE_API || (!volume && !API_ID.test(chapter.id))) {
             throw new SourceError('INVALID_ARGUMENT', 'MangaFire chapter reference is outdated; refresh the work');
           }
 
           const pageUrl = HID.test(chapter.mangaId) ? `${SITE}${titlePath(chapter.mangaId)}` : `${SITE}/`;
-          const path = volume ? `/api/volumes/${volume}` : `/api/chapters/${chapter.id}`;
+          const path = volume ? `/api/v2/volumes/${volume}` : `/api/v2/chapters/${chapter.id}`;
           const response = await api<PagesResponse>(path, [], options, pageUrl);
-          const pages = response?.data?.pages;
+          const pages = response?.data?.pages?.items;
 
           if (!Array.isArray(pages)) throw invalid('MangaFire page response has no page list');
           if (!pages.length) throw invalid('MangaFire returned no chapter images');

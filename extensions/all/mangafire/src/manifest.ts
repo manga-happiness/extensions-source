@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, src/all/mangafire, 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, src/all/mangafire, 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
 // Changes: one SDK manifest per upstream language with textual identities, provenance and truthful
 // capabilities; `nsfw` follows the upstream `ContentWarning.MIXED` (published as NSFW).
 import type { SourceManifest } from '@manga-happiness/extractor-sdk';
@@ -25,7 +25,7 @@ export function manifestFor(language: MangaFireLanguage): SourceManifest {
     id: language.id,
     name: 'MangaFire',
     language: language.language,
-    version: '1.0.2',
+    version: '1.1.0',
     manifestVersion: 1,
     nsfw: true,
     entrypoint: 'index.mjs',
@@ -41,7 +41,7 @@ export function manifestFor(language: MangaFireLanguage): SourceManifest {
     },
     upstream: {
       repository: 'https://github.com/keiyoushi/extensions-source',
-      revision: '755aba3059995425eeab7353ea83990c944e5032',
+      revision: '8f3b1eaca08074f3f7d10cc036d6a4339461ee6f',
       path: 'src/all/mangafire',
       sourceId: language.sourceId,
       license: 'Apache-2.0',

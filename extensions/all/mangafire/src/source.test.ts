@@ -19,7 +19,7 @@ import volumes from '../fixtures/volumes.json' with { type: 'json' };
 import pages from '../fixtures/pages.json' with { type: 'json' };
 import captcha from '../fixtures/captcha.json' with { type: 'json' };
 import { sources } from './index.js';
-import { signVrf, vrfInput } from './vrf.js';
+import { signVrf } from './vrf.js';
 
 const SITE = 'https://mangafire.to';
 
@@ -31,9 +31,40 @@ interface Harness {
   route: Route;
   browser?: BrowserCapability;
   onSleep?: () => void;
+  /** Answer successful API responses as the site does: `x-enc: 1`, AES-GCM over raw deflate. */
+  encrypt?: boolean;
 }
 
-function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSleep }: Harness) {
+const DATA_KEY = 'b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7';
+
+async function encrypted(response: Response): Promise<Response> {
+  const compressed = new Uint8Array(await new Response(response.body!.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const keyBytes = Uint8Array.from(DATA_KEY.match(/../g)!, (pair) => parseInt(pair, 16));
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, compressed));
+  const body = new Uint8Array(iv.length + sealed.length);
+
+  body.set(iv);
+  body.set(sealed, iv.length);
+
+  return new Response(body, { status: response.status, headers: { 'content-type': 'application/octet-stream', 'x-enc': '1' } });
+}
+
+/** Every API request carries the vrf of its own encoded path and query, for the period the vrf names. */
+async function expectSigned(raw: string) {
+  const at = raw.search(/[?&]vrf=/);
+
+  expect(at).toBeGreaterThan(0);
+  const target = raw.slice(new URL(raw).origin.length, at);
+  const vrf = decodeURIComponent(raw.slice(at + '?vrf='.length));
+  const period = /^utl\.([0-9a-z]+)\./.exec(vrf)?.[1];
+
+  expect(period).toBeDefined();
+  expect(vrf).toBe(await signVrf(target, parseInt(period!, 36) * 600000));
+}
+
+function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSleep, encrypt = false }: Harness) {
   const requests: HttpRequest[] = [];
   let now = 0;
   const context = createDefaultContext({
@@ -52,10 +83,7 @@ function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSlee
         const url = new URL(input.url);
 
         if (url.pathname.startsWith('/api/')) {
-          // Every API request carries the vrf of its own path and decoded query, as VrfSigner adds it.
-          const params = [...url.searchParams].filter(([key]) => key !== 'vrf');
-
-          expect(url.searchParams.get('vrf')).toBe(signVrf(vrfInput(url.pathname, params)));
+          await expectSigned(input.url);
           expect(input.headers?.Accept).toBe('application/json');
         }
 
@@ -63,7 +91,7 @@ function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSlee
 
         if (!response) throw new Error(`Unexpected controlled request: ${input.url}`);
 
-        return response;
+        return encrypt && response.ok && url.pathname.startsWith('/api/') ? encrypted(response) : response;
       },
     },
     ...(browser ? { browser } : {}),
@@ -88,7 +116,8 @@ describe('MangaFire catalogue port', () => {
     const { source, requests } = harness({
       id: 'es-419.mangafire',
       preferences: { contentRatingSafe: true, contentRatingErotica: true },
-      route: (url) => (url.pathname === '/api/titles' ? Response.json(titles) : undefined),
+      encrypt: true,
+      route: (url) => (url.pathname === '/api/v2/titles' ? Response.json(titles) : undefined),
     });
     const popular = await source.getPopularManga(2);
 
@@ -116,12 +145,12 @@ describe('MangaFire catalogue port', () => {
       ],
     });
     expect(params(requests[0])).toEqual([
-      ['content_rating[]', 'safe'],
-      ['content_rating[]', 'erotica'],
-      ['languages[]', 'es-la'],
-      ['limit', '50'],
       ['order[views_30d]', 'desc'],
+      ['languages[]', 'es-la'],
       ['page', '2'],
+      ['limit', '50'],
+      ['content_ratings[]', 'safe'],
+      ['content_ratings[]', 'erotica'],
     ]);
     expect(params(requests[1])).toContainEqual(['order[chapter_updated_at]', 'desc']);
     expect(requests[0]!.headers?.Referer).toBe(`${SITE}/`);
@@ -130,7 +159,7 @@ describe('MangaFire catalogue port', () => {
   it('searches with the upstream default filters and maps every filter to its query parameter', async () => {
     const { source, requests } = harness({
       id: 'pt-br.mangafire',
-      route: (url) => (url.pathname === '/api/titles' ? Response.json(titles) : undefined),
+      route: (url) => (url.pathname === '/api/v2/titles' ? Response.json(titles) : undefined),
     });
 
     await source.getSearchManga({ page: 1, query: '  one  ' });
@@ -144,6 +173,7 @@ describe('MangaFire catalogue port', () => {
         genresIncluded: ['78', '1'],
         genresExcluded: ['7', '1'],
         themes: ['268963'],
+        demographics: ['268920'],
         statuses: ['finished'],
         yearFrom: '2001',
         yearTo: 'soon',
@@ -153,31 +183,44 @@ describe('MangaFire catalogue port', () => {
     });
 
     expect(params(requests[0])).toEqual([
-      ['genres_mode', 'and'],
       ['keyword', 'one'],
       ['languages[]', 'pt-br'],
-      ['limit', '50'],
-      ['order[relevance]', 'desc'],
       ['page', '1'],
+      ['limit', '50'],
+      ['genres_mode', 'and'],
       ['theme_mode', 'and'],
+      ['order[relevance]', 'desc'],
     ]);
     expect(params(requests[1])).toEqual([
-      ['content_rating[]', 'safe'],
-      ['content_rating[]', 'pornographic'],
-      ['genres_ex[]', '7'],
+      ['languages[]', 'pt-br'],
+      ['page', '3'],
+      ['limit', '50'],
+      ['content_ratings[]', 'safe'],
+      ['content_ratings[]', 'pornographic'],
+      ['types[]', 'manhua'],
+      ['genres_mode', 'or'],
+      ['theme_mode', 'or'],
       ['genres_in[]', '1'],
       ['genres_in[]', '78'],
-      ['genres_mode', 'or'],
-      ['languages[]', 'pt-br'],
-      ['limit', '50'],
-      ['order[views_7d]', 'desc'],
-      ['page', '3'],
-      ['statuses[]', 'finished'],
+      ['genres_ex[]', '7'],
       ['theme_ids[]', '268963'],
-      ['theme_mode', 'or'],
-      ['types[]', 'manhua'],
+      ['demographics[]', '268920'],
+      ['statuses[]', 'finished'],
       ['year_from', '2001'],
+      ['order[views_7d]', 'desc'],
     ]);
+
+    // Rank 1 is the best, so its descending choice sends ascending order, as upstream.
+    for (const [sort, order] of [
+      ['rank:desc', ['order[rank]', 'asc']],
+      ['rank:asc', ['order[rank]', 'desc']],
+      ['title:asc', ['order[title]', 'asc']],
+      ['trending:desc', ['order[trending]', 'desc']],
+    ] as const) {
+      await source.getSearchManga({ page: 1, filters: { sort } });
+      expect(params(requests.at(-1))).toContainEqual(order);
+    }
+
     await expect(source.getSearchManga({ page: 1, filters: { sort: 'nope' } })).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     expect((await source.getFilters()).map((filter) => filter.id)).toEqual([
       'contentRating',
@@ -186,6 +229,7 @@ describe('MangaFire catalogue port', () => {
       'genresIncluded',
       'genresExcluded',
       'themes',
+      'demographics',
       'statuses',
       'author',
       'yearFrom',
@@ -195,11 +239,19 @@ describe('MangaFire catalogue port', () => {
     ]);
   });
 
-  it('resolves an author through tags once and answers an unknown author with an empty page', async () => {
+  it('resolves an author or artist through tags once and answers an unknown name with an empty page', async () => {
     const { source, requests } = harness({
       route: (url) => {
-        if (url.pathname === '/api/tags') return Response.json(url.searchParams.get('keyword') === 'Nobody' ? { data: [] } : tags);
-        if (url.pathname === '/api/titles') return Response.json(titles);
+        const keyword = url.searchParams.get('keyword');
+
+        if (url.pathname === '/api/v2/tags') {
+          if (keyword === 'Nobody') return Response.json({ data: [] });
+          if (keyword === 'Drawer') return Response.json({ data: [tags.data[2]] });
+
+          return Response.json(tags);
+        }
+
+        if (url.pathname === '/api/v2/titles') return Response.json(titles);
 
         return undefined;
       },
@@ -208,9 +260,13 @@ describe('MangaFire catalogue port', () => {
     await source.getSearchManga({ page: 1, filters: { author: ' Someone ' } });
     await source.getSearchManga({ page: 2, filters: { author: 'Someone' } });
 
-    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/api/tags', '/api/titles', '/api/titles']);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/api/v2/tags', '/api/v2/titles', '/api/v2/titles']);
     expect(params(requests[0])).toEqual([['keyword', 'Someone']]);
     expect(params(requests[1])).toContainEqual(['authors[]', '77']);
+
+    await source.getSearchManga({ page: 1, filters: { author: 'Drawer' } });
+    expect(params(requests.at(-1))).toContainEqual(['artists[]', '78']);
+    expect(params(requests.at(-1))).not.toContainEqual(expect.arrayContaining(['authors[]']));
     expect(await source.getSearchManga({ page: 1, filters: { author: 'Nobody' } })).toEqual({ items: [], page: 1, hasNextPage: false });
   });
 
@@ -218,7 +274,7 @@ describe('MangaFire catalogue port', () => {
     const statuses = [503, 404];
     const { source } = harness({
       route: (url) => {
-        if (url.pathname === '/api/titles') {
+        if (url.pathname === '/api/v2/titles') {
           return statuses.length ? new Response('busy', { status: statuses.shift()! }) : Response.json({});
         }
 
@@ -253,20 +309,25 @@ describe('MangaFire catalogue port', () => {
 
 describe('MangaFire details, chapters and pages', () => {
   const chapterRoute: Route = (url) => {
-    if (url.pathname === '/api/titles/abc12') return Response.json(details);
-    if (url.pathname === '/api/titles/abc12/chapters') {
+    if (url.pathname === '/api/v2/titles/abc12') return Response.json(details);
+    if (url.pathname === '/api/v2/titles/abc12/chapters') {
       return Response.json(url.searchParams.get('page') === '2' ? chaptersSecond : chaptersFirst);
     }
 
-    if (url.pathname === '/api/titles/abc12/volumes') return Response.json(volumes);
-    if (url.pathname === '/api/chapters/9003') return Response.json(pages);
-    if (url.pathname === '/api/volumes/501') return Response.json(pages);
+    // The API lists only the volumes of the requested language.
+    if (url.pathname === '/api/v2/titles/abc12/volumes') {
+      return Response.json(url.searchParams.get('language') === 'en' ? volumes : { data: [], meta: { has_more: false, last_page: 1 } });
+    }
+
+    if (url.pathname === '/api/v2/chapters/c9003') return Response.json(pages);
+    if (url.pathname === '/api/v2/volumes/v501') return Response.json(pages);
 
     return undefined;
   };
+  const v2 = { api: 'v2' };
 
   it('maps details and every chapter page in API order', async () => {
-    const { source, requests } = harness({ route: chapterRoute });
+    const { source, requests } = harness({ encrypt: true, route: chapterRoute });
     const update = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: true });
 
     expect(update.manga).toEqual({
@@ -296,43 +357,43 @@ describe('MangaFire details, chapters and pages', () => {
     expect(update.chapters).toEqual([
       {
         sourceId: 'en.mangafire',
-        id: '9003',
+        id: 'c9003',
         mangaId: 'abc12',
         name: 'Ch. 12.5 - Chapter 99: Extra',
         number: '12.5',
         scanlator: 'official',
-        url: `${SITE}/title/abc12-synthetic-title/9003-chapter-12.5-en`,
-        metadata: { kind: 'chapter', chapterId: '9003', urlNumber: '12.5' },
+        url: `${SITE}/title/abc12-synthetic-title/chapter/c9003`,
+        metadata: { kind: 'chapter', chapterId: 'c9003', api: 'v2' },
         uploadedAt: '2023-11-14T22:13:20.000Z',
       },
       {
         sourceId: 'en.mangafire',
-        id: '9002',
+        id: 'c9002',
         mangaId: 'abc12',
         name: 'Ch. 12 - Synthetic arc',
         number: '12',
         scanlator: 'group-a',
-        url: `${SITE}/title/abc12-synthetic-title/9002-chapter-12-en`,
-        metadata: { kind: 'chapter', chapterId: '9002', urlNumber: '12' },
+        url: `${SITE}/title/abc12-synthetic-title/chapter/c9002`,
+        metadata: { kind: 'chapter', chapterId: 'c9002', api: 'v2' },
         uploadedAt: '2023-07-22T04:26:40.000Z',
       },
-      expect.objectContaining({ id: '9012', name: 'Ch. 12', number: '12', scanlator: 'official' }),
-      expect.objectContaining({ id: '9001', name: 'Ch. 11', number: '11' }),
+      expect.objectContaining({ id: 'c9012', name: 'Ch. 12', number: '12', scanlator: 'official' }),
+      expect.objectContaining({ id: 'c9001', name: 'Ch. 11', number: '11' }),
     ]);
     expect(update.chapters![3]).not.toHaveProperty('uploadedAt');
     expect(update.chapters![3]).not.toHaveProperty('scanlator');
     expect(params(requests.find((request) => request.url.includes('/chapters?')))).toEqual([
       ['language', 'en'],
-      ['limit', '200'],
       ['order', 'desc'],
       ['page', '1'],
-      ['sort', 'number'],
+      ['limit', '200'],
+      ['with_total', '1'],
     ]);
   });
 
   it('reads details of a title without links or votes', async () => {
     const { source } = harness({
-      route: (url) => (url.pathname === '/api/titles/abc12' ? Response.json(detailsWithoutLinks) : undefined),
+      route: (url) => (url.pathname === '/api/v2/titles/abc12' ? Response.json(detailsWithoutLinks) : undefined),
     });
     const { manga } = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: false });
 
@@ -356,7 +417,7 @@ describe('MangaFire details, chapters and pages', () => {
     const onlyDetails = await source.getMangaUpdate({ manga, fetchDetails: true, fetchChapters: false });
 
     expect(onlyDetails.chapters).toBeUndefined();
-    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/api/titles/abc12']);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/api/v2/titles/abc12']);
     await expect(
       source.getMangaUpdate({ manga: work({ sourceId: 'pt.mangafire' }), fetchDetails: true, fetchChapters: false }),
     ).rejects.toMatchObject({
@@ -370,8 +431,8 @@ describe('MangaFire details, chapters and pages', () => {
     const ids = async (source: typeof official.source) =>
       (await source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true })).chapters!.map((chapter) => chapter.id);
 
-    expect(await ids(official.source)).toEqual(['9003', '9012', '9001']);
-    expect(await ids(unofficial.source)).toEqual(['9003', '9002', '9001']);
+    expect(await ids(official.source)).toEqual(['c9003', 'c9012', 'c9001']);
+    expect(await ids(unofficial.source)).toEqual(['c9003', 'c9002', 'c9001']);
   });
 
   it('lists volumes of the source language when preferred, and falls back to chapters without volumes', async () => {
@@ -381,26 +442,26 @@ describe('MangaFire details, chapters and pages', () => {
     expect(chapters).toEqual([
       {
         sourceId: 'en.mangafire',
-        id: 'volume-501',
+        id: 'volume-v501',
         mangaId: 'abc12',
         name: 'Vol. 2 - Second synthetic volume',
         number: '2',
-        url: `${SITE}/title/abc12-synthetic-title/volume/501`,
-        metadata: { kind: 'volume', volumeId: '501' },
+        url: `${SITE}/title/abc12-synthetic-title/volume/v501`,
+        metadata: { kind: 'volume', volumeId: 'v501', api: 'v2' },
       },
-      expect.objectContaining({ id: 'volume-502', name: 'Vol. 1', number: '1' }),
+      expect.objectContaining({ id: 'volume-v502', name: 'Vol. 1', number: '1' }),
     ]);
     expect(chapters!.some((chapter) => 'scanlator' in chapter)).toBe(false);
 
     const empty = harness({
       preferences: { showAsVolumes: true },
-      route: (url) => (url.pathname === '/api/titles/abc12/volumes' ? Response.json({ items: [] }) : chapterRoute(url)),
+      route: (url) => (url.pathname === '/api/v2/titles/abc12/volumes' ? Response.json({ data: [] }) : chapterRoute(url)),
     });
     const fallback = await empty.source.getMangaUpdate({ manga: work(), fetchDetails: false, fetchChapters: true });
 
-    expect(fallback.chapters!.map((chapter) => chapter.id)).toEqual(['9003', '9002', '9012', '9001']);
+    expect(fallback.chapters!.map((chapter) => chapter.id)).toEqual(['c9003', 'c9002', 'c9012', 'c9001']);
 
-    // Volumes only in other languages fall back to the chapters of the source language too.
+    // A language without volumes falls back to its chapters too.
     const french = harness({ id: 'fr.mangafire', preferences: { showAsVolumes: true }, route: chapterRoute });
     const other = await french.source.getMangaUpdate({
       manga: work({ sourceId: 'fr.mangafire' }),
@@ -408,12 +469,19 @@ describe('MangaFire details, chapters and pages', () => {
       fetchChapters: true,
     });
 
-    expect(other.chapters!.map((chapter) => chapter.id)).toEqual(['9003', '9002', '9012', '9001']);
-    expect(other.chapters![0]!.url).toBe(`${SITE}/title/abc12-synthetic-title/9003-chapter-12.5-fr`);
+    expect(other.chapters!.map((chapter) => chapter.id)).toEqual(['c9003', 'c9002', 'c9012', 'c9001']);
+    expect(other.chapters![0]!.url).toBe(`${SITE}/title/abc12-synthetic-title/chapter/c9003`);
     expect(french.requests.map((request) => new URL(request.url).pathname)).toEqual([
-      '/api/titles/abc12/volumes',
-      '/api/titles/abc12/chapters',
-      '/api/titles/abc12/chapters',
+      '/api/v2/titles/abc12/volumes',
+      '/api/v2/titles/abc12/chapters',
+      '/api/v2/titles/abc12/chapters',
+    ]);
+    expect(params(french.requests[0])).toEqual([
+      ['language', 'fr'],
+      ['order', 'desc'],
+      ['page', '1'],
+      ['limit', '200'],
+      ['with_total', '1'],
     ]);
   });
 
@@ -432,35 +500,55 @@ describe('MangaFire details, chapters and pages', () => {
     });
     const chapter = {
       sourceId: 'en.mangafire',
-      id: '9003',
+      id: 'c9003',
       mangaId: 'abc12',
       name: 'Chapter 12.5',
-      url: `${SITE}/title/abc12-synthetic-title/9003-chapter-12.5-en`,
-      metadata: {},
+      url: `${SITE}/title/abc12-synthetic-title/chapter/c9003`,
+      metadata: { kind: 'chapter', chapterId: 'c9003', api: 'v2' },
     };
     const list = await source.getPageList(chapter);
 
     expect(list).toEqual([
       {
         sourceId: 'en.mangafire',
-        id: '9003:0',
-        chapterId: '9003',
+        id: 'c9003:0',
+        chapterId: 'c9003',
         index: 0,
         url: chapter.url,
-        imageUrl: 'https://images.mangafire.test/9003/1.jpg',
+        imageUrl: 'https://images.mangafire.test/c9003/1.jpg',
         metadata: {},
       },
-      expect.objectContaining({ id: '9003:1', index: 1, imageUrl: 'https://images.mangafire.test/9003/2.jpg' }),
+      expect.objectContaining({ id: 'c9003:1', index: 1, imageUrl: 'https://images.mangafire.test/c9003/2.jpg' }),
     ]);
-    expect(await source.getPageList({ ...chapter, id: 'volume-501' })).toHaveLength(2);
+    expect(
+      await source.getPageList({ ...chapter, id: 'volume-v501', metadata: { kind: 'volume', volumeId: 'v501', api: 'v2' } }),
+    ).toHaveLength(2);
 
     const image = await source.getImage(list[0]!);
 
     expect(image.contentType).toBe('image/jpeg');
     await image.cancel();
     expect(requests.at(-1)!.headers?.Referer).toBe(`${SITE}/`);
-    expect(requests.at(-1)!.url).toBe('https://images.mangafire.test/9003/1.jpg');
+    expect(requests.at(-1)!.url).toBe('https://images.mangafire.test/c9003/1.jpg');
     await expect(source.getPageList({ ...chapter, id: 'chapter-abc' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
+  it('asks to refresh the work for references of earlier API generations without querying the site', async () => {
+    const { source, requests } = harness({ route: chapterRoute });
+    const old = { sourceId: 'en.mangafire', mangaId: 'abc12', name: 'Ch. 12.5', url: `${SITE}/` };
+
+    for (const reference of [
+      { ...old, id: '9003', metadata: { kind: 'chapter', chapterId: '9003', urlNumber: '12.5' } },
+      { ...old, id: 'volume-501', metadata: { kind: 'volume', volumeId: '501' } },
+      { ...old, id: 'c9003', metadata: {} },
+    ]) {
+      await expect(source.getPageList(reference)).rejects.toMatchObject({
+        code: 'INVALID_ARGUMENT',
+        message: 'MangaFire chapter reference is outdated; refresh the work',
+      });
+    }
+
+    expect(requests).toHaveLength(0);
   });
 
   it('throttles only requests to the site host, like the host-scoped upstream rate limit', async () => {
@@ -477,7 +565,7 @@ describe('MangaFire details, chapters and pages', () => {
         return chapterRoute(url);
       },
     });
-    const chapter = { sourceId: 'en.mangafire', id: '9003', mangaId: 'abc12', name: 'Ch. 12.5', url: `${SITE}/`, metadata: {} };
+    const chapter = { sourceId: 'en.mangafire', id: 'c9003', mangaId: 'abc12', name: 'Ch. 12.5', url: `${SITE}/`, metadata: v2 };
     const list = await source.getPageList(chapter);
 
     for (let round = 0; round < 3; round++) {
@@ -492,11 +580,11 @@ describe('MangaFire details, chapters and pages', () => {
 
   it('refuses a chapter without pages', async () => {
     const { source } = harness({
-      route: (url) => (url.pathname === '/api/chapters/1' ? Response.json({ data: { pages: [] } }) : undefined),
+      route: (url) => (url.pathname === '/api/v2/chapters/c1' ? Response.json({ data: { pages: { items: [] } } }) : undefined),
     });
 
     await expect(
-      source.getPageList({ sourceId: 'en.mangafire', id: '1', mangaId: 'abc12', name: 'Ch. 1', url: `${SITE}/`, metadata: {} }),
+      source.getPageList({ sourceId: 'en.mangafire', id: 'c1', mangaId: 'abc12', name: 'Ch. 1', url: `${SITE}/`, metadata: v2 }),
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 
@@ -526,7 +614,7 @@ function fakeBrowser(onCollect: (emit: (status: number) => void) => void) {
       calls.push(request as unknown as BrowserRequest<JsonValue>);
       let listener: ((response: BrowserResponseObservation) => void) | undefined;
       const emit = (status: number) =>
-        listener?.({ url: `${SITE}/api/titles/abc12`, requestUrl: `${SITE}/api/titles/abc12`, requestMethod: 'GET', status });
+        listener?.({ url: `${SITE}/api/v2/titles/abc12`, requestUrl: `${SITE}/api/v2/titles/abc12`, requestMethod: 'GET', status });
       const page: BrowserPage = {
         async goto(url) {
           visited.push(url);
@@ -574,7 +662,7 @@ describe('MangaFire captcha through SDK browser verification', () => {
         }
       },
       route: (url) =>
-        url.pathname === '/api/titles/abc12' ? (solved ? Response.json(details) : Response.json(captcha, { status: 403 })) : undefined,
+        url.pathname === '/api/v2/titles/abc12' ? (solved ? Response.json(details) : Response.json(captcha, { status: 403 })) : undefined,
     });
     const update = await source.getMangaUpdate({ manga: work(), fetchDetails: true, fetchChapters: false });
 
@@ -588,7 +676,7 @@ describe('MangaFire captcha through SDK browser verification', () => {
     });
     expect(fake.visited).toEqual([`${SITE}/title/abc12-synthetic-title`]);
     expect(fake.unsubscribed()).toBe(1);
-    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/api/titles/abc12', '/api/titles/abc12']);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/api/v2/titles/abc12', '/api/v2/titles/abc12']);
   });
 
   it('shares one verification between concurrent requests', async () => {
@@ -600,7 +688,7 @@ describe('MangaFire captcha through SDK browser verification', () => {
     const { source } = harness({
       browser: fake.browser,
       route: (url) =>
-        url.pathname === '/api/titles' ? (solved ? Response.json(titles) : Response.json(captcha, { status: 403 })) : undefined,
+        url.pathname === '/api/v2/titles' ? (solved ? Response.json(titles) : Response.json(captcha, { status: 403 })) : undefined,
     });
     const results = await Promise.all([source.getPopularManga(1), source.getLatestUpdates(1)]);
 

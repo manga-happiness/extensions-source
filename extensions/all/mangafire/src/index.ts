@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, src/all/mangafire, 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, src/all/mangafire, 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
 // Changes: one source per upstream language, keyed by textual source ID, published together in one package.
 import type { SourceFactory, SourceManifest } from '@manga-happiness/extractor-sdk';
 import { mangaFireLanguages, manifestFor } from './manifest.js';
