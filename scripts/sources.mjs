@@ -54,6 +54,7 @@ export const pinnedUpstreams = {
     'f8f1cfa97451f0920ede37d9c9e092fc859abe65',
     '755aba3059995425eeab7353ea83990c944e5032',
     'ef952a64df831c33c29c276d9c283b4cd7633ce1',
+    '8f3b1eaca08074f3f7d10cc036d6a4339461ee6f',
   ],
 };
 

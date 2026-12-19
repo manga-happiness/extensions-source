@@ -125,7 +125,7 @@ or its plan: backups carry personal reading data. Code, fixtures and file names
 are in English.
 
 Keiyoushi references: `f8f1cfa97451f0920ede37d9c9e092fc859abe65` (default for new ports),
-`755aba3059995425eeab7353ea83990c944e5032` and `ef952a64df831c33c29c276d9c283b4cd7633ce1`; a port cites the one
+`755aba3059995425eeab7353ea83990c944e5032`, `ef952a64df831c33c29c276d9c283b4cd7633ce1` and `8f3b1eaca08074f3f7d10cc036d6a4339461ee6f`; a port cites the one
 it follows.
 Pin every upstream repository in `pinnedUpstreams` (`scripts/sources.mjs`); the
 first revision of each is the default for new ports.
