@@ -71,6 +71,16 @@ raw deflate; the source decrypts it with Web Crypto and inflates it with
 either. Other responses pass unchanged, as upstream. Tests compare the signature
 with a Node `crypto` transcription and decrypt bodies encrypted the same way.
 
+Retired keys: the site retires its signing and response keys with each rebuild
+(at least daily) and answers `403 {"code":"key_retired"}`. Upstream later reads the
+current keys by running the site's obfuscated `polyfill-*.js` in a WebView with
+`SubtleCrypto.importKey` hooked, and retries once. The SDK gives sources no script
+execution, in the managed browser or elsewhere, and the keys never appear in
+observable traffic, so the port keeps the keys of its pinned revision and reports
+`key_retired` as the non-retryable `UNSUPPORTED_CAPABILITY` (`reason:
+"key_retired"`) without verification or another request; other 403 bodies stay
+`HTTP_ERROR`. The source works again only once the SDK can obtain the keys.
+
 Challenge: a 403 whose JSON body is `{"error":"captcha_required"}` is the
 MangaFire shape-selecting captcha. The source asks the SDK browser verification
 (`context.browser.resolve`, capability `browserVerification`) for the work page

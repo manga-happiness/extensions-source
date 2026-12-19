@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decryptedResponse, encodedQuery, MAX_ENCRYPTED_BYTES, signedApiUrl, signVrf, vrfPeriod } from './vrf.js';
+import { decryptedResponse, encodedQuery, isKeyRetired, MAX_ENCRYPTED_BYTES, signedApiUrl, signVrf, vrfPeriod } from './vrf.js';
 
 /**
  * Vectors of `VrfSigner` at 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f computed offline with Node's `crypto`
@@ -65,6 +65,14 @@ describe('MangaFire VRF', () => {
       'https://mangafire.to/api/v2/filter-options?vrf=utl.1s7t0.mF-ibyHEPnji62rC',
     );
     await expect(signedApiUrl('https://mangafire.to', '/title/abc12', [], 0)).rejects.toThrow(RangeError);
+  });
+
+  it('recognises only the 403 of retired keys', () => {
+    expect(isKeyRetired(403, '{"message":"This page is out of date. Reload it.","code":"key_retired"}')).toBe(true);
+    expect(isKeyRetired(404, '{"code":"key_retired"}')).toBe(false);
+    expect(isKeyRetired(403, '{"code":"invalid_token"}')).toBe(false);
+    expect(isKeyRetired(403, '{"error":"captcha_required"}')).toBe(false);
+    expect(isKeyRetired(403, '<html>key_retired</html>')).toBe(false);
   });
 
   it('encodes query components like OkHttp addQueryParameter', () => {

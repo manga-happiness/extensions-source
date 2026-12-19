@@ -6,7 +6,7 @@
 // API generations refused with a refresh request, the captcha mapped to SDK browser verification, typed errors instead of
 // empty successes, selective update flags, cancellation, shared context quotas (2 requests per second to
 // the site host only, image hosts unthrottled), preferences as SDK definitions (content rating as one switch
-// per rating) and no automatic captcha solving.
+// per rating), no automatic captcha solving and retired site keys reported as a gap instead of read in a WebView.
 import {
   createDefaultContext,
   defineSource,
@@ -46,7 +46,7 @@ import {
 import type { ChapterDto, MangaDetailsDto, MangaDto, PagesResponse, TagDto, VolumeDto } from './dto.js';
 import { CONTENT_RATINGS, filterDefinitions, filterParams } from './filters.js';
 import { mangaFireIdentity } from './identity.js';
-import { decryptedResponse, signedApiUrl } from './vrf.js';
+import { decryptedResponse, isKeyRetired, signedApiUrl } from './vrf.js';
 
 export const SITE = 'https://mangafire.to';
 const SITE_HOST = new URL(SITE).hostname;
@@ -135,16 +135,32 @@ export const createMangaFireSource =
           });
         const failure = (status: number) =>
           new SourceError('HTTP_ERROR', 'MangaFire API request failed', { url: `${SITE}${path}`, status });
+        /** The 403 body, refused at once when the site retired the keys the source signs with. */
+        const forbidden = async (rejected: Response) => {
+          const body = await rejected.text();
+
+          if (isKeyRetired(403, body)) {
+            // Upstream reads the new keys by running the site's script in a WebView; the SDK gives sources no
+            // script execution, so this is a gap of the port rather than a failure a retry could fix.
+            throw new SourceError(
+              'UNSUPPORTED_CAPABILITY',
+              "MangaFire retired the API keys this source signs with; reading the site's new keys needs a browser script, which the SDK does not offer",
+              { url: `${SITE}${path}`, status: 403, reason: 'key_retired' },
+            );
+          }
+
+          return body;
+        };
         let response = await send();
 
         if (response.status === 403) {
-          if (!isCaptchaRequired(403, await response.text())) throw failure(403);
+          if (!isCaptchaRequired(403, await forbidden(response))) throw failure(403);
 
           await verification.verify(pageUrl, options);
           response = await send();
 
           if (response.status === 403) {
-            if (isCaptchaRequired(403, await response.text())) {
+            if (isCaptchaRequired(403, await forbidden(response))) {
               throw new SourceError('INTERVENTION_REQUIRED', 'MangaFire still requires its captcha after verification', {
                 url: pageUrl,
                 reason: 'captcha_required',

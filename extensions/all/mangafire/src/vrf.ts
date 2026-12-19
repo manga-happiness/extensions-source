@@ -49,6 +49,22 @@ function subtleCrypto(): SubtleCrypto {
   return subtle;
 }
 
+/**
+ * The 403 the API answers once the site's daily rebuild retired the keys a request was signed with:
+ * `{"code":"key_retired"}`, as upstream `isKeyRetired` reads it.
+ */
+export function isKeyRetired(status: number, body: string): boolean {
+  if (status !== 403) return false;
+
+  try {
+    const value: unknown = JSON.parse(body);
+
+    return typeof value === 'object' && value !== null && (value as Record<string, unknown>).code === 'key_retired';
+  } catch {
+    return false;
+  }
+}
+
 /** OkHttp `addQueryParameter` encoding: like `encodeURIComponent`, plus `!'()~`. */
 function encodeQueryComponent(value: string): string {
   return encodeURIComponent(value).replace(/[!'()~]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);

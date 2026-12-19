@@ -18,6 +18,7 @@ import chaptersSecond from '../fixtures/chapters-page2.json' with { type: 'json'
 import volumes from '../fixtures/volumes.json' with { type: 'json' };
 import pages from '../fixtures/pages.json' with { type: 'json' };
 import captcha from '../fixtures/captcha.json' with { type: 'json' };
+import keyRetired from '../fixtures/key-retired.json' with { type: 'json' };
 import { sources } from './index.js';
 import { signVrf } from './vrf.js';
 
@@ -721,6 +722,33 @@ describe('MangaFire captcha through SDK browser verification', () => {
 
     await expect(source.getPopularManga(1)).rejects.toMatchObject({ code: 'INTERVENTION_EXPIRED' });
     expect(fake.unsubscribed()).toBe(1);
+  });
+
+  it('reports retired keys as a gap of the port, without verification or a second request', async () => {
+    const fake = fakeBrowser(() => undefined);
+    const { source, requests } = harness({ browser: fake.browser, route: () => Response.json(keyRetired, { status: 403 }) });
+
+    await expect(source.getPopularManga(1)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_CAPABILITY',
+      details: { url: `${SITE}/api/v2/titles`, status: 403, reason: 'key_retired' },
+    });
+    expect(fake.calls).toHaveLength(0);
+    expect(requests).toHaveLength(1);
+
+    // Keys retired while a person solved the captcha end the same way, after the one verification.
+    let solved = false;
+    const verified = fakeBrowser((emit) => {
+      solved = true;
+      emit(200);
+    });
+    const afterCaptcha = harness({
+      browser: verified.browser,
+      route: () => (solved ? Response.json(keyRetired, { status: 403 }) : Response.json(captcha, { status: 403 })),
+    });
+
+    await expect(afterCaptcha.source.getPopularManga(1)).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+    expect(verified.calls).toHaveLength(1);
+    expect(afterCaptcha.requests).toHaveLength(2);
   });
 
   it('keeps other 403 responses as HTTP errors without verification', async () => {

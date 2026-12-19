@@ -9,7 +9,7 @@ Files: `titles.json` (title list), `tags.json` (author/artist lookup), `details.
 (title details with rating, year, alternative titles and a `links` list),
 `details-without-links.json` (a title whose `links` list is empty and whose
 rating has no votes), `chapters-page1.json`/`chapters-page2.json` (paged chapters),
-`volumes.json`, `pages.json` and `captcha.json` (the 403 body of the WAF
-captcha), all in the `/api/v2/` shape and served unencrypted; tests encrypt them
+`volumes.json`, `pages.json`, `captcha.json` (the 403 body of the WAF
+captcha) and `key-retired.json` (the 403 body once the site retired its keys), all in the `/api/v2/` shape and served unencrypted; tests encrypt them
 the way the site marks `x-enc: 1`. Hosts under `.test` and every title, name and
 synopsis are invented.

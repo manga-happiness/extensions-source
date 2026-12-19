@@ -25,7 +25,7 @@ export function manifestFor(language: MangaFireLanguage): SourceManifest {
     id: language.id,
     name: 'MangaFire',
     language: language.language,
-    version: '1.1.0',
+    version: '1.1.1',
     manifestVersion: 1,
     nsfw: true,
     entrypoint: 'index.mjs',
