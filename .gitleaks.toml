@@ -10,6 +10,10 @@ description = "MangaFire request-signing constants, published by the site's own 
 regexes = ['''^0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA=$''', '''^AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ==$''', '''^DELOJgPsVaCcblDtTGMdHzM=$''']
 
 [[allowlists]]
+description = "MangaFire v2 API signing (HMAC) and response (AES-GCM) keys, shipped in the site's public JavaScript and adapted from Keiyoushi (src/all/mangafire/VrfSigner.kt at 8f3b1eac)"
+regexes = ['''^094a0f89c9824dc1c39867de5ad376c0173f4f48554d3bed808732de70132e96$''', '''^b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7$''']
+
+[[allowlists]]
 description = "Imperio da Britannia response key, shipped in the site's public JavaScript (src/pt/imperiodabritannia)"
 regexes = ['''^mangotoons_encryption_key_2025$''']
 
