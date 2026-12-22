@@ -28,9 +28,9 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "@manga-happiness/extractor-sdk": "1.1.0-edge.70"
+    "@manga-happiness/extractor-sdk": "1.2.0-edge.97"
   },
   "devDependencies": {
-    "@manga-happiness/source-runtime": "1.1.0-edge.70"
+    "@manga-happiness/source-runtime": "1.2.0-edge.97"
   }
 }

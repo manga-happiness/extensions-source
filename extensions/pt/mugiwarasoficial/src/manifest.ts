@@ -7,7 +7,7 @@ export const manifest: SourceManifest & { acceptedUpstreamSourceIds: string[] } 
   id: 'pt.mugiwarasoficial',
   name: 'Mugiwaras Oficial',
   language: 'pt-BR',
-  version: '1.0.2',
+  version: '1.0.3',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {

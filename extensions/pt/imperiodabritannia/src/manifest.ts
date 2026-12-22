@@ -7,7 +7,7 @@ export const manifest: SourceManifest = {
   id: 'pt.imperiodabritannia',
   name: 'Sagrado Império da Britannia',
   language: 'pt-BR',
-  version: '1.0.1',
+  version: '1.0.2',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {

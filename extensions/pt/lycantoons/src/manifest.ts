@@ -7,7 +7,7 @@ export const manifest: SourceManifest = {
   id: 'pt.lycantoons',
   name: 'Lycan Toons',
   language: 'pt-BR',
-  version: '1.0.3',
+  version: '1.0.4',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {

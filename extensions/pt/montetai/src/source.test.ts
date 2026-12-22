@@ -96,7 +96,7 @@ const failure = async (promise: Promise<unknown>) => {
 
 describe('Monte Tai catalog', () => {
   it('declares the implemented capabilities', () => {
-    expect(manifest.version).toBe('1.1.0');
+    expect(manifest.version).toBe('1.1.1');
     expect(manifest.capabilities).toMatchObject({
       popular: true,
       latestUpdates: true,

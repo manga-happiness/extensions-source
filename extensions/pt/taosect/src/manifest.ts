@@ -5,7 +5,7 @@ export const manifest: SourceManifest & { nsfw: boolean; acceptedUpstreamSourceI
   id: 'pt.taosect',
   name: 'TaoSect',
   language: 'pt-BR',
-  version: '1.0.1',
+  version: '1.0.2',
   manifestVersion: 1,
   nsfw: false,
   entrypoint: 'index.mjs',

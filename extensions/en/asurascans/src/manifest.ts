@@ -7,7 +7,7 @@ export const manifest: SourceManifest = {
   id: 'en.asurascans',
   name: 'Asura Scans',
   language: 'en',
-  version: '1.0.1',
+  version: '1.0.2',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {
