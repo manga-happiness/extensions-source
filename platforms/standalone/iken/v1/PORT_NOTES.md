@@ -33,6 +33,8 @@ keys and the status, type and sort options (English labels of `messages_en.prope
   Upstream added the option when a site's `api/chapter` started answering 401. A page without reader images, or an
   image without a usable `src`, is an `INVALID_RESPONSE`, never an empty success; upstream would return an empty list.
   Without the option, sources keep reading `api/chapter` as before.
+- A chapter's non-empty `featuredImage` is its `thumbnailUrl` (SDK 1.2.0), as upstream's chapter thumbnail; the
+  upstream aspect ratio has no SDK field and is left out.
 - Pages from `api/chapter` are ordered by `order` (or by the first number of the file name with `sortPagesByFilename`), spaces are
   escaped as `%20`, and images go through the SDK `fetchImage` with the site Referer, which rejects challenge HTML.
 - Errors: HTTP failures are `HTTP_ERROR`, a Cloudflare body is `CHALLENGE`, a changed shape is `INVALID_RESPONSE`.
@@ -47,6 +49,4 @@ keys and the status, type and sort options (English labels of `messages_en.prope
   counters. It adds traffic without affecting the result (scheduled checks would inflate the counters), so the port
   sends nothing.
 - Related works (`api/recommendations`) and `getMangaByUrl` deep links: the SDK has no such operations.
-- Chapter thumbnails (`featuredImage` of a chapter, upstream since `c0260c7b47`): the SDK this platform builds on has
-  no chapter thumbnail field yet.
 - Arabic labels (`messages_ar.properties`): no Iken source in this repository uses Arabic yet.

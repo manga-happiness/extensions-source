@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Dto.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
-// Changes: TypeScript DTOs with explicit shape checks, textual IDs, ISO-8601 UTC dates and the SDK HTML text helper.
+// Changes: TypeScript DTOs with explicit shape checks, textual IDs, ISO-8601 UTC dates, the SDK HTML text helper and the
+// chapter `featuredImage` as the SDK `thumbnailUrl` (without upstream's aspect ratio, which the SDK does not carry).
 import { htmlText, parseHtml, SourceError, sourceIdText } from '@manga-happiness/extractor-sdk';
 import type { Chapter, Manga } from '@manga-happiness/extractor-sdk';
 
@@ -20,6 +21,7 @@ export interface ChapterDto {
   mangaPost?: { slug?: string | null } | null;
   price?: number | null;
   chapterPurchased?: boolean | null;
+  featuredImage?: string | null;
 }
 
 export interface MangaDto {
@@ -161,6 +163,11 @@ export function toChapter(sourceId: string, baseUrl: string, manga: Pick<Manga, 
     url: `${baseUrl}/series/${seriesSlug}/${slug}`,
     metadata: { id, seriesSlug, slug, ...(locked ? { locked: true } : {}) },
   };
+
+  // Upstream `featuredImage?.takeUnless { it.isEmpty() }`; the host drops an address that is not public HTTP(S).
+  if (typeof dto.featuredImage === 'string' && dto.featuredImage) {
+    chapter.thumbnailUrl = dto.featuredImage;
+  }
 
   // Upstream `Instant.parseOrNull`: a date without an offset or an invalid one is left out.
   if (typeof dto.createdAt === 'string' && ZONED_INSTANT.test(dto.createdAt) && Number.isFinite(Date.parse(dto.createdAt))) {

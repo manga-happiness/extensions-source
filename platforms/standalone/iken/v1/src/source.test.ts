@@ -249,7 +249,11 @@ describe('Iken details and chapters', () => {
       url: `${SITE}/series/synthetic-comic/chapter-3`,
       metadata: { id: '9003', seriesSlug: 'synthetic-comic', slug: 'chapter-3' },
       uploadedAt: '2026-11-21T10:30:00.000Z',
+      thumbnailUrl: 'https://cdn.iken.test/chapters/9003.webp',
     });
+    // An empty `featuredImage` is no thumbnail, as upstream `takeUnless { it.isEmpty() }`; a missing one neither.
+    expect(result.chapters?.[1]?.thumbnailUrl).toBeUndefined();
+    expect(result.chapters?.[2]?.thumbnailUrl).toBeUndefined();
     expect(result.chapters?.[2]?.uploadedAt).toBeUndefined();
     expect(parseChapter(serializeChapter(result.chapters![0]!))).toEqual(result.chapters?.[0]);
   });

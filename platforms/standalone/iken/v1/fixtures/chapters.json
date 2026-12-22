@@ -16,13 +16,15 @@
         "number": 3,
         "title": "The Third",
         "createdAt": "2026-11-21T12:30:00+02:00",
+        "featuredImage": "https://cdn.iken.test/chapters/9003.webp",
         "isTimeLocked": false
       },
       {
         "id": 9002,
         "slug": "chapter-2",
         "number": 2,
-        "createdAt": "2026-11-20T10:00:00.000Z"
+        "createdAt": "2026-11-20T10:00:00.000Z",
+        "featuredImage": ""
       },
       {
         "id": 9001,
