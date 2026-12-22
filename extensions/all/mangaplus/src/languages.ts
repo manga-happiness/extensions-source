@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangaplus (build.gradle.kts, MangaPlus.kt,
-// Dto.kt and assets/i18n) at ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Dto.kt and assets/i18n) at 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript language table with textual source IDs and the preference strings it uses.
 
 export interface MangaPlusLabels {

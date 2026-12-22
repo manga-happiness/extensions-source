@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi MangaPlus.kt, Dto.kt and Filters.kt (src/all/mangaplus) at
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript per-language factories, explicit protobuf decoding, typed errors for
 // API popups and missing views, private acquisition references for view tokens/image keys with
 // explicit re-resolution, streaming XOR image decryption, selective update flags, shared context quotas
@@ -252,6 +252,7 @@ export function createMangaPlusSource(language: MangaPlusLanguage): SourceFactor
 
         if (/^\d+(?:\.\d+)?$/.test(number)) result.number = number.replace(/^0+(?=\d)/, '');
         if (dto.startTimeStamp > 0) result.uploadedAt = new Date(dto.startTimeStamp * 1000).toISOString();
+        if (dto.thumbnailUrl) result.thumbnailUrl = dto.thumbnailUrl;
 
         return result;
       };

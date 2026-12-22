@@ -42,6 +42,12 @@ describe('MANGA Plus details and chapters', () => {
     ]);
     expect(update.chapters?.[0]).toMatchObject({ scanlator: 'MANGA Plus', url: 'https://mangaplus.shueisha.co.jp/viewer/5011' });
     expect(update.chapters?.[0]?.commentsUrl).toBe('https://mangaplus.shueisha.co.jp/comments/5011');
+    // Field 5 of a chapter is its thumbnail; a chapter without one has none.
+    expect(update.chapters?.map((value) => value.thumbnailUrl)).toEqual([
+      undefined,
+      'https://jumpg-assets.tokyo-cdn.com/secure/title/100001/chapter/5010/thumbnail.jpg',
+      undefined,
+    ]);
 
     // Every chapter's comments page uses the same textual ID as its viewer URL.
     for (const chapter of update.chapters ?? []) {

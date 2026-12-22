@@ -7,7 +7,7 @@ replace the terms of the adapted upstream code below.
 ## Keiyoushi extensions-source
 
 - Upstream: https://github.com/keiyoushi/extensions-source
-- Reference: `ef952a64df831c33c29c276d9c283b4cd7633ce1`
+- Reference: `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`
 - Paths: `src/all/mangaplus/` and
   `core/src/main/kotlin/keiyoushi/network/XorInterceptor.kt` (image decryption).
 - Attribution: Keiyoushi extensions-source and its contributors, including the

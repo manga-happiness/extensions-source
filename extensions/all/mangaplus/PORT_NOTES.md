@@ -1,7 +1,7 @@
 # MANGA Plus port notes
 
 Reference: Keiyoushi `src/all/mangaplus` at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1` (extension version code 69), under
+`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa` (extension version code 70), under
 Apache-2.0, plus the `core` `XorInterceptor` it composes. The TypeScript files
 identify their origin/modifications; the package carries this
 source's THIRD_PARTY_NOTICES.md and exact license terms.
@@ -36,7 +36,8 @@ from the decrypted signature (JPEG, PNG, GIF or WebP); anything else is an
 `INVALID_IMAGE` error. `getImageUrl` is not offered because the raw URL serves
 encrypted bytes. Chapter numbers stay text (leading zeros removed) and are omitted
 when the name has no numeric `#` part; a zero start timestamp has no upload date.
-Each chapter also carries `commentsUrl`, the site's public `/comments/{id}` page
+Each chapter carries its thumbnail, field 5 of the protobuf chapter, as `thumbnailUrl`
+when the API sends one (the upstream 450:250 aspect ratio has no SDK field). Each chapter also carries `commentsUrl`, the site's public `/comments/{id}` page
 for the same textual chapter ID used by `/viewer/{id}` (an addition of this port;
 upstream has no SDK field for it).
 Search results and lists are single pages, as upstream. Deep-link resolution and

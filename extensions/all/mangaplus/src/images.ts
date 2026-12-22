@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source core/src/main/kotlin/keiyoushi/network/XorInterceptor.kt
-// at ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// at 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: streaming Web Streams XOR with backpressure and cancellation, hex key validation and
 // decrypted-signature content type instead of buffering the whole body.
 import { readImageResponse, SourceError } from '@manga-happiness/extractor-sdk';

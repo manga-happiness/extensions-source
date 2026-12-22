@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangaplus/build.gradle.kts,
-// ef952a64df831c33c29c276d9c283b4cd7633ce1.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa.
 // Changes: one public TypeScript SDK manifest per upstream language with textual identities and provenance.
 import type { SourceManifest } from '@manga-happiness/extractor-sdk';
 import type { MangaPlusLanguage } from './languages.js';
@@ -12,7 +12,7 @@ export function manifestFor(language: MangaPlusLanguage): MangaPlusManifest {
     id: language.id,
     name: 'MANGA Plus by SHUEISHA',
     language: language.language,
-    version: '1.0.1',
+    version: '1.0.2',
     manifestVersion: 1,
     nsfw: false,
     entrypoint: 'index.mjs',
@@ -28,7 +28,7 @@ export function manifestFor(language: MangaPlusLanguage): MangaPlusManifest {
     },
     upstream: {
       repository: 'https://github.com/keiyoushi/extensions-source',
-      revision: 'ef952a64df831c33c29c276d9c283b4cd7633ce1',
+      revision: '3b0a5e269ddf1284eaf99422f3100951f0aeb9fa',
       path: 'src/all/mangaplus',
       sourceId: language.upstreamSourceId,
       license: 'Apache-2.0',

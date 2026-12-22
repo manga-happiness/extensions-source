@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangaplus/src/eu/kanade/tachiyomi/extension/all/mangaplus/Dto.kt
-// at ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// at 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: kotlinx protobuf classes replaced by explicit TypeScript decoders over the same field numbers;
-// IDs stay text, absent optional messages are reported instead of dereferenced.
+// IDs stay text, absent optional messages are reported instead of dereferenced; the chapter thumbnail (field 5)
+// is kept without its aspect ratio.
 import { LANGUAGE_ENGLISH, LANGUAGE_SPANISH } from './languages.js';
 import { ProtoMessage } from './protobuf.js';
 
@@ -39,6 +40,7 @@ export interface Chapter {
   name: string;
   subTitle?: string;
   startTimeStamp: number;
+  thumbnailUrl?: string;
 }
 
 export interface TitleDetailView {
@@ -154,11 +156,13 @@ export function allTitlesV3(success: ProtoMessage): { tags: TagName[]; titles: A
 
 const chapter = (message: ProtoMessage): Chapter => {
   const subTitle = message.string(4);
+  const thumbnailUrl = message.string(5);
 
   return {
     chapterId: message.int32(2) ?? 0,
     name: text(message, 3),
     ...(subTitle !== undefined ? { subTitle } : {}),
+    ...(thumbnailUrl ? { thumbnailUrl } : {}),
     startTimeStamp: message.int32(6) ?? 0,
   };
 };

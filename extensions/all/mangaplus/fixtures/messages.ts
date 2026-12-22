@@ -156,10 +156,11 @@ export const allV3 = (type: string) =>
     ],
   ]);
 
-const chapter = (id: number, name: string, subTitle: string | undefined, timestamp: number): ProtoFields => [
+const chapter = (id: number, name: string, subTitle: string | undefined, timestamp: number, thumbnail?: string): ProtoFields => [
   [2, id],
   [3, name],
   ...(subTitle === undefined ? [] : ([[4, subTitle]] as ProtoFields)),
+  ...(thumbnail === undefined ? [] : ([[5, thumbnail]] as ProtoFields)),
   [6, timestamp],
 ];
 
@@ -177,7 +178,16 @@ export const detail = (titleFields: ProtoFields = fixtureTitles.hunter, schedule
           [
             [2, chapter(5001, '#001', 'The Beginning', 1700000000)],
             [2, chapter(5002, '#002', undefined, 1700100000)],
-            [4, chapter(5010, '#010', 'Latest', 1700900000)],
+            [
+              4,
+              chapter(
+                5010,
+                '#010',
+                'Latest',
+                1700900000,
+                'https://jumpg-assets.tokyo-cdn.com/secure/title/100001/chapter/5010/thumbnail.jpg',
+              ),
+            ],
           ],
         ],
         [28, [[4, chapter(5011, 'Ex', 'Extra', 0)]]],
