@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 
-const archive = readFileSync(new URL('./archive.html', import.meta.url), 'utf8');
+const catalog = readFileSync(new URL('./catalog.html', import.meta.url), 'utf8');
 
-/** Controlled package check: every search request is the madara AJAX archive. */
+/** Controlled package check: every search request is the `/obras/` catalog. */
 export const packageCheck = () => ({
   query: 'cavaleiro',
-  id: 'o-cavaleiro-em-eterna-regressao',
+  id: 'cavaleiro-sintetico',
   respond: (url) => {
-    if (url.pathname !== '/wp-admin/admin-ajax.php') throw new Error('Unexpected controlled request: ' + url.href);
+    if (url.pathname !== '/obras/') throw new Error('Unexpected controlled request: ' + url.href);
 
-    return new Response(archive, { headers: { 'content-type': 'text/html; charset=UTF-8' } });
+    return new Response(catalog, { headers: { 'content-type': 'text/html; charset=UTF-8' } });
   },
 });

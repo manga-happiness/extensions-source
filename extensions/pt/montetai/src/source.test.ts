@@ -1,33 +1,39 @@
+// SPDX-License-Identifier: Apache-2.0
+// Tests of the port of Keiyoushi extensions-source, src/pt/montetai, 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa.
+// Changes: deterministic synthetic fixtures through an injected transport and clock; no network.
 import { describe, expect, it } from 'vitest';
 import { createDefaultContext, SourceError } from '@manga-happiness/extractor-sdk';
-import type { HttpRequest, Manga } from '@manga-happiness/extractor-sdk';
-import archive from '../fixtures/archive.html?raw';
-import chapterPage from '../fixtures/chapter.html?raw';
-import chapters from '../fixtures/chapters.json?raw';
-import details from '../fixtures/details.html?raw';
+import type { Chapter, HttpRequest, Manga } from '@manga-happiness/extractor-sdk';
+import catalog from '../fixtures/catalog.html?raw';
+import catalogLast from '../fixtures/catalog-last.html?raw';
+import reader from '../fixtures/reader.html?raw';
+import work from '../fixtures/work.html?raw';
+import workChapters2 from '../fixtures/work-chapters-2.html?raw';
 import { createSource } from './index.js';
 import { manifest } from './manifest.js';
 
-const NOW = Date.UTC(2025, 2, 10, 12);
-const SLUG = 'o-cavaleiro-em-eterna-regressao';
+const NOW = Date.UTC(2026, 11, 22, 12);
 const SITE = 'https://montetaiscanlator.xyz';
+const SLUG = 'cavaleiro-sintetico';
 const html = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=UTF-8' } });
-/** A WebP signature labelled `application/octet-stream`, as the site's image CDN answers. */
-const WEBP = [
-  ...Array.from('RIFF', (char) => char.charCodeAt(0)),
-  0x40,
-  0x27,
-  0x06,
-  0x00,
-  ...Array.from('WEBPVP8 ', (char) => char.charCodeAt(0)),
-];
-const octetWebp = () =>
-  new Response(new Uint8Array([...WEBP, ...new Array(40).fill(0)]), { headers: { 'content-type': 'application/octet-stream' } });
+const webp = () =>
+  new Response(
+    new Uint8Array([
+      ...Array.from('RIFF', (char) => char.charCodeAt(0)),
+      0x40,
+      0x27,
+      0x06,
+      0x00,
+      ...Array.from('WEBPVP8 ', (char) => char.charCodeAt(0)),
+    ]),
+    {
+      headers: { 'content-type': 'image/webp' },
+    },
+  );
 
-function fixture(
-  summary: () => Response = () => new Response(chapters, { headers: { 'content-type': 'application/json' } }),
-  page = details,
-) {
+type Route = (url: URL, request: HttpRequest) => Response | undefined;
+
+function fixture(route: Route = () => undefined) {
   const requests: HttpRequest[] = [];
   let now = NOW;
   const source = createSource(
@@ -43,14 +49,13 @@ function fixture(
         async request(input) {
           requests.push(input);
           const url = new URL(input.url);
+          const routed = route(url, input);
 
-          if (url.pathname === '/wp-admin/admin-ajax.php') {
-            return new URLSearchParams(String(input.body)).get('action') === 'mt_get_summary_chapters' ? summary() : html(archive);
-          }
-
-          if (url.pathname === `/manga/${SLUG}/`) return html(page);
-          if (url.pathname === `/manga/${SLUG}/capitulo-112/`) return html(chapterPage);
-          if (url.pathname.startsWith('/wp-content/uploads/WP-manga/')) return octetWebp();
+          if (routed) return routed;
+          if (url.pathname === '/obras/') return html(url.searchParams.get('mt_page') === '2' ? catalogLast : catalog);
+          if (url.pathname === `/obra/${SLUG}/`) return html(url.searchParams.get('mt_chapter_page') === '2' ? workChapters2 : work);
+          if (url.pathname === `/obra/${SLUG}/capitulo-3/`) return html(reader);
+          if (url.hostname === 'cdn.montetaiscanlator.xyz') return webp();
 
           throw new Error(`Unexpected controlled request: ${input.url}`);
         },
@@ -61,11 +66,21 @@ function fixture(
   return { source, requests, now: () => now };
 }
 
-const work: Manga = {
+const stored: Manga = {
   sourceId: manifest.id,
   id: SLUG,
-  title: 'Cavaleiro Fixture',
-  url: `${SITE}/manga/${SLUG}/`,
+  title: 'Cavaleiro Sintético',
+  url: `${SITE}/obra/${SLUG}/`,
+  metadata: { slug: SLUG },
+};
+/** A work stored by version 1.0 on the madara theme, with its `/manga/` address. */
+const legacy: Manga = { ...stored, url: `${SITE}/manga/${SLUG}/`, metadata: { slug: SLUG, postId: '77' } };
+const chapter: Chapter = {
+  sourceId: manifest.id,
+  id: 'capitulo-3',
+  mangaId: SLUG,
+  name: 'Capítulo 3',
+  url: `${SITE}/obra/${SLUG}/capitulo-3/`,
   metadata: { slug: SLUG },
 };
 const failure = async (promise: Promise<unknown>) => {
@@ -79,125 +94,268 @@ const failure = async (promise: Promise<unknown>) => {
   return error as SourceError;
 };
 
-describe('Monte Tai port', () => {
+describe('Monte Tai catalog', () => {
   it('declares the implemented capabilities', () => {
+    expect(manifest.version).toBe('1.1.0');
     expect(manifest.capabilities).toMatchObject({
       popular: true,
       latestUpdates: true,
       filters: true,
       dynamicFilters: true,
       imageUrlResolution: true,
+      upstreamIdentity: 'online',
     });
   });
 
-  it('lists popular works with pages of 16 and three requests per second', async () => {
+  it('lists popular and latest works from /obras/ with mt_sort and mt_page, three requests per second', async () => {
     const { source, requests, now } = fixture();
-    const result = await source.getPopularManga(1);
+    const popular = await source.getPopularManga(1);
 
-    for (let page = 2; page <= 4; page++) await source.getPopularManga(page);
+    expect(requests[0]).toMatchObject({ url: `${SITE}/obras/?mt_sort=views&mt_page=1`, destination: 'document' });
+    expect(popular).toEqual({
+      page: 1,
+      hasNextPage: true,
+      items: [
+        {
+          sourceId: manifest.id,
+          id: SLUG,
+          title: 'Cavaleiro Sintético',
+          url: `${SITE}/obra/${SLUG}/`,
+          metadata: { slug: SLUG, postId: '77' },
+          status: 'ongoing',
+          coverUrl: 'https://cdn.montetaiscanlator.xyz/monte-tai/media/77/cover-fixture.png',
+        },
+        {
+          sourceId: manifest.id,
+          id: 'torre-de-teste',
+          title: 'Torre de Teste',
+          url: `${SITE}/obra/torre-de-teste/`,
+          metadata: { slug: 'torre-de-teste', postId: '91' },
+          status: 'hiatus',
+          coverUrl: 'https://cdn.montetaiscanlator.xyz/monte-tai/media/91/cover-fixture.png',
+        },
+      ],
+    });
 
-    expect(result.items.map((item) => item.id)).toEqual([SLUG]);
-    expect(new URLSearchParams(String(requests[0]!.body)).get('vars[posts_per_page]')).toBe('16');
+    const latest = await source.getLatestUpdates(2);
+
+    expect(requests[1]!.url).toBe(`${SITE}/obras/?mt_sort=latest&mt_page=2`);
+    expect(latest).toMatchObject({ page: 2, hasNextPage: false, items: [{ id: 'ultima-obra', status: 'completed' }] });
+
+    for (let page = 1; page <= 2; page++) await source.getPopularManga(page);
+
     expect(now() - NOW).toBeGreaterThanOrEqual(333);
   });
 
-  it('reads the mtx details and the signed chapter summary', async () => {
+  it('reads the select filters of the catalog form and searches with them', async () => {
     const { source, requests } = fixture();
-    const update = await source.getMangaUpdate({ manga: work, fetchDetails: true, fetchChapters: true });
+    const filters = await source.getFilters!();
 
+    expect(filters.map((filter) => [filter.id, filter.label, filter.type, filter.defaultValue, filter.choices?.length])).toEqual([
+      ['mt_genre', 'Gênero', 'select', '', 3],
+      ['mt_status', 'Status', 'select', '', 3],
+      ['mt_sort', 'Ordenar por', 'select', 'latest', 2],
+    ]);
+    expect(filters[0]!.choices![1]).toEqual({ value: 'acao', label: 'Ação' });
+
+    const result = await source.getSearchManga({ page: 1, query: ' cavaleiro ', filters: { mt_genre: 'fantasia', mt_sort: 'views' } });
+
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.url).toBe(`${SITE}/obras/?s=cavaleiro&mt_genre=fantasia&mt_sort=views&mt_page=1`);
+    expect(result.items[0]!.id).toBe(SLUG);
+
+    await source.getSearchManga({ page: 1, query: 'torre' });
+    expect(requests[2]!.url).toBe(`${SITE}/obras/?s=torre&mt_page=1`);
+    expect((await failure(source.getSearchManga({ page: 1, filters: { mt_genre: 'unknown' } }))).code).toBe('INVALID_FILTER');
+  });
+
+  it('reports a changed catalog as a typed error, never as an empty page', async () => {
+    const noForm = fixture((url) =>
+      url.pathname === '/obras/' ? html('<html><body><div class="mtv-grid"></div></body></html>') : undefined,
+    );
+
+    expect((await failure(noForm.source.getPopularManga(1))).code).toBe('INVALID_RESPONSE');
+    const noLink = fixture((url) =>
+      url.pathname === '/obras/' ? html(catalog.replace('href="https://montetaiscanlator.xyz/obra/cavaleiro-sintetico/"', '')) : undefined,
+    );
+
+    expect((await failure(noLink.source.getPopularManga(1))).code).toBe('INVALID_RESPONSE');
+    const failed = fixture((url) => (url.pathname === '/obras/' ? html('erro', 503) : undefined));
+
+    expect(await failure(failed.source.getPopularManga(1))).toMatchObject({ code: 'HTTP_ERROR', details: { status: 503 } });
+    const noSelects = fixture((url) => (url.pathname === '/obras/' ? html('<form class="mtv-filters"></form>') : undefined));
+
+    expect((await failure(noSelects.source.getFilters!())).code).toBe('INVALID_RESPONSE');
+  });
+});
+
+describe('Monte Tai details and chapters', () => {
+  it('reads details and every chapter page by mt_chapter_page, keeping the first copy of each chapter', async () => {
+    const { source, requests } = fixture();
+    const update = await source.getMangaUpdate({ manga: stored, fetchDetails: true, fetchChapters: true });
+
+    expect(requests.map((request) => request.url)).toEqual([`${SITE}/obra/${SLUG}/`, `${SITE}/obra/${SLUG}/?mt_chapter_page=2`]);
+    expect(requests[1]!.headers?.Referer).toBe(`${SITE}/obra/${SLUG}/`);
     expect(update.manga).toEqual({
       sourceId: manifest.id,
       id: SLUG,
-      title: 'Cavaleiro Fixture',
-      url: `${SITE}/manga/${SLUG}/`,
+      title: 'Cavaleiro Sintético',
+      url: `${SITE}/obra/${SLUG}/`,
       metadata: { slug: SLUG, postId: '77' },
-      authors: ['Autor Fixture'],
-      artists: ['Artista Fixture'],
       status: 'ongoing',
-      genres: ['Ação', 'Fantasia'],
-      description: 'Sinopse sintética.',
-      coverUrl: `${SITE}/wp-content/uploads/fixture-cover.jpg`,
-    });
-    expect(requests).toHaveLength(2);
-    expect(requests[1]).toMatchObject({ url: `${SITE}/wp-admin/admin-ajax.php`, method: 'POST' });
-    expect(requests[1]!.headers).toMatchObject({ 'X-Requested-With': 'XMLHttpRequest', Referer: `${SITE}/manga/${SLUG}/` });
-    expect(Object.fromEntries(new URLSearchParams(String(requests[1]!.body)))).toEqual({
-      action: 'mt_get_summary_chapters',
-      nonce: 'f1x7ure0n',
-      manga_id: '77',
+      description: 'Uma sinopse sintética para testes.',
+      coverUrl: 'https://cdn.montetaiscanlator.xyz/monte-tai/media/77/cover-fixture.png',
     });
     expect(update.chapters).toEqual([
       {
         sourceId: manifest.id,
-        id: 'capitulo-112',
+        id: 'capitulo-3',
         mangaId: SLUG,
-        name: 'Capítulo 112',
-        url: `${SITE}/manga/${SLUG}/capitulo-112/`,
-        metadata: { mangaPath: `/manga/${SLUG}/` },
-        uploadedAt: '2025-03-02T00:00:00.000Z',
+        name: 'Capítulo 3',
+        url: `${SITE}/obra/${SLUG}/capitulo-3/`,
+        metadata: { slug: SLUG },
+        uploadedAt: '2026-12-20T15:30:00.000Z',
       },
       {
         sourceId: manifest.id,
-        id: 'capitulo-111',
+        id: 'capitulo-2',
         mangaId: SLUG,
-        name: 'Capítulo 111',
-        url: `${SITE}/manga/${SLUG}/capitulo-111/`,
-        metadata: { mangaPath: `/manga/${SLUG}/` },
-        // Relative to the injected clock, which the rate limit advances between the two requests.
-        uploadedAt: expect.stringMatching(/^2025-03-08T12:00:00\.\d{3}Z$/) as unknown as string,
+        name: 'Capítulo 2',
+        url: `${SITE}/obra/${SLUG}/capitulo-2/`,
+        metadata: { slug: SLUG },
+        uploadedAt: '2026-12-13T15:00:00.000Z',
+      },
+      {
+        sourceId: manifest.id,
+        id: 'capitulo-1',
+        mangaId: SLUG,
+        name: 'Capítulo 1',
+        url: `${SITE}/obra/${SLUG}/capitulo-1/`,
+        metadata: { slug: SLUG },
       },
     ]);
   });
 
-  it('reports a missing nonce, malformed JSON and foreign chapter URLs as typed errors', async () => {
-    const noNonce = fixture(undefined, details.replace(/"nonce":"[^"]+"/, ''));
+  it('reads a work stored with the legacy /manga/ address from /obra/ and honors the update flags', async () => {
+    const { source, requests } = fixture();
+    const details = await source.getMangaUpdate({ manga: legacy, fetchDetails: true, fetchChapters: false });
 
-    expect((await failure(noNonce.source.getMangaUpdate({ manga: work, fetchDetails: false, fetchChapters: true }))).code).toBe(
+    expect(requests.map((request) => request.url)).toEqual([`${SITE}/obra/${SLUG}/`]);
+    expect(details.manga).toMatchObject({ id: SLUG, url: `${SITE}/obra/${SLUG}/`, metadata: { slug: SLUG, postId: '77' } });
+    expect(details.chapters).toBeUndefined();
+
+    const bare = await source.getMangaUpdate({ manga: { ...legacy, metadata: {} }, fetchDetails: false, fetchChapters: true });
+
+    expect(bare.manga).toEqual({ ...legacy, metadata: {} });
+    expect(bare.chapters).toHaveLength(3);
+    expect(await source.getMangaUpdate({ manga: stored, fetchDetails: false, fetchChapters: false })).toEqual({ manga: stored });
+    expect(requests).toHaveLength(3);
+  });
+
+  it('refuses foreign references, renamed works and changed pages with typed errors', async () => {
+    const { source } = fixture();
+
+    expect(
+      (await failure(source.getMangaUpdate({ manga: { ...stored, sourceId: 'other' }, fetchDetails: true, fetchChapters: true }))).code,
+    ).toBe('INVALID_ARGUMENT');
+    expect(
+      (await failure(source.getMangaUpdate({ manga: { ...stored, id: 'outra' }, fetchDetails: true, fetchChapters: true }))).code,
+    ).toBe('INVALID_ARGUMENT');
+
+    const renamed = fixture((url) => {
+      if (url.pathname !== `/obra/${SLUG}/`) return undefined;
+      const response = html(work);
+
+      Object.defineProperty(response, 'url', { value: `${SITE}/obra/cavaleiro-renomeado/` });
+
+      return response;
+    });
+
+    expect(await failure(renamed.source.getMangaUpdate({ manga: stored, fetchDetails: true, fetchChapters: true }))).toMatchObject({
+      code: 'IDENTITY_CONFLICT',
+      details: { current: 'cavaleiro-renomeado' },
+    });
+
+    const noTitle = fixture((url) => (url.pathname === `/obra/${SLUG}/` ? html(work.replace('id="mtv-work-title"', '')) : undefined));
+
+    expect((await failure(noTitle.source.getMangaUpdate({ manga: stored, fetchDetails: true, fetchChapters: false }))).code).toBe(
       'INVALID_RESPONSE',
     );
-    expect(noNonce.requests).toHaveLength(1);
+    const noChapters = fixture((url) =>
+      url.pathname === `/obra/${SLUG}/`
+        ? html(work.replaceAll('class="mtv-chapter', 'class="other').replace(/<nav class="mtv-pagination"[\s\S]*?<\/nav>/, ''))
+        : undefined,
+    );
 
-    const malformed = fixture(() => html('<html><body>erro</body></html>'));
-
-    expect((await failure(malformed.source.getMangaUpdate({ manga: work, fetchDetails: false, fetchChapters: true }))).code).toBe(
+    expect((await failure(noChapters.source.getMangaUpdate({ manga: stored, fetchDetails: false, fetchChapters: true }))).code).toBe(
       'INVALID_RESPONSE',
     );
+    const foreign = fixture((url) =>
+      url.pathname === `/obra/${SLUG}/` && !url.search
+        ? html(work.replace('/obra/cavaleiro-sintetico/capitulo-2/', '/obra/outra/capitulo-2/'))
+        : undefined,
+    );
 
-    const changed = fixture(() => new Response('{"data":{}}'));
-
-    expect((await failure(changed.source.getMangaUpdate({ manga: work, fetchDetails: false, fetchChapters: true }))).code).toBe(
+    expect((await failure(foreign.source.getMangaUpdate({ manga: stored, fetchDetails: false, fetchChapters: true }))).code).toBe(
       'INVALID_RESPONSE',
     );
-
-    const foreign = fixture(
-      () => new Response('{"data":{"rows":[{"url":"https://example.com/manga/x/capitulo-1/","title":"1","meta":""}]}}'),
+    const emptySecond = fixture((url) =>
+      url.searchParams.get('mt_chapter_page') === '2' ? html('<section id="mtv-chapters"></section>') : undefined,
     );
 
-    expect((await failure(foreign.source.getMangaUpdate({ manga: work, fetchDetails: false, fetchChapters: true }))).code).toBe(
+    expect((await failure(emptySecond.source.getMangaUpdate({ manga: stored, fetchDetails: false, fetchChapters: true }))).code).toBe(
       'INVALID_RESPONSE',
     );
   });
+});
 
-  it('lists the pages of the chapter path and reads WebP images served as application/octet-stream', async () => {
+describe('Monte Tai pages and images', () => {
+  it('lists the reader images of /obra/<work>/<chapter>/ and streams them', async () => {
     const { source, requests } = fixture();
-    const pages = await source.getPageList({
-      sourceId: manifest.id,
-      id: 'capitulo-112',
-      mangaId: SLUG,
-      name: 'Capítulo 112',
-      url: `${SITE}/manga/${SLUG}/capitulo-112/`,
-      metadata: {},
-    });
+    const pages = await source.getPageList(chapter);
 
-    expect(pages.map((page) => page.imageUrl)).toEqual([
-      `${SITE}/wp-content/uploads/WP-manga/data/fixture/112/01.jpg`,
-      `${SITE}/wp-content/uploads/WP-manga/data/fixture/112/02.jpg`,
+    expect(requests[0]).toMatchObject({ url: `${SITE}/obra/${SLUG}/capitulo-3/`, destination: 'document' });
+    expect(pages.map((page) => [page.id, page.index, page.imageUrl])).toEqual([
+      ['capitulo-3:0', 0, 'https://cdn.montetaiscanlator.xyz/fixture/capitulo-3/001.webp'],
+      ['capitulo-3:1', 1, 'https://cdn.montetaiscanlator.xyz/fixture/capitulo-3/002.webp'],
     ]);
-
+    expect(await source.getImageUrl(pages[1]!)).toBe(pages[1]!.imageUrl);
     const image = await source.getImage(pages[0]!);
 
     expect(image.contentType).toBe('image/webp');
-    expect(new Uint8Array(await new Response(image.body).arrayBuffer()).byteLength).toBe(WEBP.length + 40);
-    expect(requests.at(-1)!.headers).toMatchObject({ Referer: `${SITE}/manga/${SLUG}/capitulo-112/` });
+    expect(requests.at(-1)!.headers).toMatchObject({ Referer: `${SITE}/` });
+  });
+
+  it('reads chapters stored with the legacy /manga/ path from /obra/', async () => {
+    const { source, requests } = fixture();
+
+    await source.getPageList({ ...chapter, url: `${SITE}/manga/${SLUG}/capitulo-3/`, metadata: { mangaPath: `/manga/${SLUG}/` } });
+    expect(requests[0]!.url).toBe(`${SITE}/obra/${SLUG}/capitulo-3/`);
+  });
+
+  it('fails a reader without images or with broken ones, never with an empty list', async () => {
+    const empty = fixture((url) => (url.pathname.endsWith('/capitulo-3/') ? html('<div class="mtv-reader-pages"></div>') : undefined));
+
+    expect((await failure(empty.source.getPageList(chapter))).code).toBe('INVALID_RESPONSE');
+    const broken = fixture((url) =>
+      url.pathname.endsWith('/capitulo-3/') ? html('<div class="mtv-reader-pages"><img alt="x"></div>') : undefined,
+    );
+
+    expect((await failure(broken.source.getPageList(chapter))).code).toBe('INVALID_RESPONSE');
+    const missing = fixture((url) => (url.pathname.endsWith('/capitulo-3/') ? html('<main></main>') : undefined));
+
+    expect((await failure(missing.source.getPageList(chapter))).code).toBe('INVALID_RESPONSE');
+    expect((await failure(fixture().source.getPageList({ ...chapter, mangaId: 'a/b' }))).code).toBe('INVALID_ARGUMENT');
+  });
+
+  it('never treats challenge HTML as an image', async () => {
+    const { source } = fixture((url) =>
+      url.hostname === 'cdn.montetaiscanlator.xyz'
+        ? new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', { headers: { 'content-type': 'image/webp' } })
+        : undefined,
+    );
+    const pages = await source.getPageList(chapter);
+
+    expect((await failure(source.getImage(pages[0]!))).code).toBe('CHALLENGE');
   });
 });

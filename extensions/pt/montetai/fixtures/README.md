@@ -1,12 +1,12 @@
 # Monte Tai controlled fixtures
 
-Synthetic responses following the pages and DTOs at Keiyoushi commit
-`ef952a64df831c33c29c276d9c283b4cd7633ce1` (`lib-multisrc/madara` with the Monte Tai details selectors and
-the `mt_get_summary_chapters` DTO of `MonteTaiDto.kt`). They are deterministic contract/parsing fixtures,
-not captured evidence of current website availability. No credentials or downloaded manga content are
-included.
+Synthetic pages following the selectors of Keiyoushi `src/pt/montetai/MonteTai.kt` at commit
+`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa` (the site's own theme, after it left Madara). Titles, slugs, post IDs,
+synopses and image URLs are invented; they are deterministic contract/parsing fixtures, not captured evidence of
+current website availability. No credentials or downloaded manga content are included.
 
-- `archive.html`: `madara_load_more` fragment.
-- `details.html`: work page with the `mtx-*` layout and the nonce script.
-- `chapters.json`: `mt_get_summary_chapters` response.
-- `chapter.html`: list reader.
+- `catalog.html`: `/obras/` with the filter form, two cards and a next page.
+- `catalog-last.html`: the last catalog page, without a next link.
+- `work.html`: `/obra/<slug>/` with details and the first of two chapter pages.
+- `work-chapters-2.html`: `?mt_chapter_page=2` of the same work.
+- `reader.html`: `/obra/<slug>/<chapter>/` with the reader images.

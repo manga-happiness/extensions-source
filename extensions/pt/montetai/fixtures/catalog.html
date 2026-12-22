@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body>
+    <main>
+      <section class="mtv-catalog">
+        <form class="mtv-filters" action="https://montetaiscanlator.xyz/manga/" method="get">
+          <label class="mtv-filter-search">Nome da obra<input type="search" name="s" value="" /></label>
+          <label
+            >Gênero<select name="mt_genre">
+              <option value="">Todos os gêneros</option>
+              <option value="acao">Ação</option>
+              <option value="fantasia">Fantasia</option>
+            </select></label
+          >
+          <label
+            >Status<select name="mt_status">
+              <option value="">Todos os status</option>
+              <option value="on-going">Em andamento</option>
+              <option value="end">Concluída</option>
+            </select></label
+          >
+          <label
+            >Ordenar por<select name="mt_sort">
+              <option value="latest" selected="selected">Últimas atualizações</option>
+              <option value="views">Mais vistas</option>
+            </select></label
+          >
+          <div class="mtv-filter-actions"><button class="mtv-button" type="submit">Buscar</button></div>
+        </form>
+        <div class="mtv-grid">
+          <article class="mtv-card">
+            <a href="https://montetaiscanlator.xyz/obra/cavaleiro-sintetico/"
+              ><div class="mtv-card-art"><img src="https://cdn.montetaiscanlator.xyz/monte-tai/media/77/cover-fixture.png" alt="" /></div>
+              <h3>Cavaleiro Sintético</h3>
+              <p>Em andamento</p></a
+            >
+          </article>
+          <article class="mtv-card">
+            <a href="https://montetaiscanlator.xyz/obra/torre-de-teste/"
+              ><div class="mtv-card-art"><img src="https://cdn.montetaiscanlator.xyz/monte-tai/media/91/cover-fixture.png" alt="" /></div>
+              <h3>Torre de Teste</h3>
+              <p>Hiato</p></a
+            >
+          </article>
+        </div>
+        <nav class="mtv-pagination" aria-label="Paginação">
+          <span>Página 1 de 2</span><a class="mtv-button" href="/obras/?mt_sort=latest&#038;mt_page=2">Próxima</a>
+        </nav>
+      </section>
+    </main>
+  </body>
+</html>

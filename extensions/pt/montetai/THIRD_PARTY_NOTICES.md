@@ -7,9 +7,8 @@ replace the terms of the adapted upstream code below.
 ## Keiyoushi extensions-source
 
 - Upstream: https://github.com/keiyoushi/extensions-source
-- Reference: `ef952a64df831c33c29c276d9c283b4cd7633ce1` (`src/pt/montetai/`) and
-  `f8f1cfa97451f0920ede37d9c9e092fc859abe65` (`lib-multisrc/madara/`)
-- Paths: `src/pt/montetai/`, `lib-multisrc/madara/`.
+- Reference: `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`
+- Paths: `src/pt/montetai/`.
 - Attribution: Keiyoushi extensions-source and its contributors, including the
   Tachiyomi extensions contributors whose work the project continues.
 - Terms: Apache License 2.0; the exact upstream license is retained in
