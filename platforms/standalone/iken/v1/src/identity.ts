@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi extensions-source, lib-multisrc/iken (Dto.kt `toSManga`/`toSChapter`),
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between the upstream `slug#id` URLs and the platform's textual references.
 import type { LocalChapterMatch, UpstreamIdentity } from '@manga-happiness/extractor-sdk';
 

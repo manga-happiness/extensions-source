@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt), ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript factory on the public SDK with typed errors, cancellation, bounded in-memory caches, a
-// per-update chapters-endpoint fallback instead of a persisted preference, and no view analytics requests.
+// per-update chapters-endpoint fallback instead of a persisted preference, chapter pages from the HTML through the
+// SDK HTML helpers with an empty list as a failure, and no view analytics requests.
 import {
   createDefaultContext,
   defineSource,
   fetchImage,
+  htmlAttribute,
+  inspectChallenge,
+  parseHtml,
   positivePage,
   readSourceJson,
   resolvePreferences,
+  selectAll,
   SourceError,
 } from '@manga-happiness/extractor-sdk';
 import type {
@@ -46,6 +51,8 @@ const CHALLENGE = /cf-chl-|challenge-platform|just a moment|cloudflare/i;
 const NUMBER = /\d+/;
 const DIGITS = /^\d+$/;
 const SEGMENT = /^[^\s/?#]+$/;
+/** Upstream `chapterPagesFromHtml` selector of the reader images. */
+const PAGE_IMAGES = 'img[data-reader-page-image], .comic-images-wrapper img';
 
 export const SHOW_LOCKED_CHAPTERS = 'showLockedChapters';
 
@@ -228,6 +235,65 @@ export function createIkenSource(options: IkenOptions): SourceFactory {
         return indexed.sort((a, b) => order(a) - order(b) || a.position - b.position).map((entry) => entry.image);
       };
 
+      /** Upstream `getChapterUrl`: `<baseUrl>/series/<series slug>/<chapter slug>`, from metadata or the chapter URL. */
+      const chapterUrl = (chapter: Chapter): string => {
+        const path = chapter.url.startsWith(`${baseUrl}/series/`) ? chapter.url.slice(`${baseUrl}/series/`.length).split('/') : [];
+        const seriesSlug = typeof chapter.metadata.seriesSlug === 'string' ? chapter.metadata.seriesSlug : path[0];
+        const slug = typeof chapter.metadata.slug === 'string' ? chapter.metadata.slug : path[1];
+
+        if (!seriesSlug || !slug || !SEGMENT.test(seriesSlug) || !SEGMENT.test(slug)) {
+          throw new SourceError('INVALID_ARGUMENT', 'Iken chapter reference lacks its series and chapter slugs');
+        }
+
+        return `${baseUrl}/series/${seriesSlug}/${slug}`;
+      };
+
+      /** Upstream `chapterPagesFromHtml`: the reader images of the chapter page, in document order. */
+      const htmlPages = async (chapter: Chapter, operation: OperationOptions): Promise<Page[]> => {
+        const url = chapterUrl(chapter);
+        const response = await inspectChallenge(
+          await context.http.request({
+            url,
+            destination: 'document',
+            headers: { Referer: `${baseUrl}/` },
+            ...(operation.signal ? { signal: operation.signal } : {}),
+          }),
+          url,
+        );
+        const body = await response.text();
+
+        if (!response.ok) throw new SourceError('HTTP_ERROR', 'Iken chapter page request failed', { url, status: response.status });
+
+        const images = selectAll(parseHtml(body), PAGE_IMAGES).map((image) => {
+          const source = htmlAttribute(image, 'src')?.trim();
+          let resolved: URL | undefined;
+
+          try {
+            resolved = source ? new URL(source, url) : undefined;
+          } catch {
+            resolved = undefined;
+          }
+
+          if (!resolved || !['http:', 'https:'].includes(resolved.protocol)) {
+            throw new SourceError('INVALID_RESPONSE', 'Iken chapter page image has no usable source', { url });
+          }
+
+          return resolved.href;
+        });
+
+        if (!images.length) throw new SourceError('INVALID_RESPONSE', 'Iken chapter page has no reader images', { url });
+
+        return images.map((imageUrl, index) => ({
+          sourceId: manifest.id,
+          id: `${chapter.id}:${index}`,
+          chapterId: chapter.id,
+          index,
+          url,
+          imageUrl,
+          metadata: {},
+        }));
+      };
+
       const sortKey = (index: number) => filterSettings.sortOptions[index]?.value ?? '';
 
       return {
@@ -286,6 +352,8 @@ export function createIkenSource(options: IkenOptions): SourceFactory {
           check(chapter);
 
           if (!DIGITS.test(chapter.id)) throw new SourceError('INVALID_ARGUMENT', 'Iken chapter reference lacks its numeric ID');
+
+          if (options.chapterPagesFromHtml) return htmlPages(chapter, operation);
 
           const data = await json<PageResponse>('/api/chapter', [['chapterId', chapter.id]], operation);
 

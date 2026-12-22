@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Dto.kt), ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Dto.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript DTOs with explicit shape checks, textual IDs, ISO-8601 UTC dates and the SDK HTML text helper.
 import { htmlText, parseHtml, SourceError, sourceIdText } from '@manga-happiness/extractor-sdk';
 import type { Chapter, Manga } from '@manga-happiness/extractor-sdk';

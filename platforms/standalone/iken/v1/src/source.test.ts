@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the port of Keiyoushi extensions-source, lib-multisrc/iken, ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Tests of the port of Keiyoushi extensions-source, lib-multisrc/iken, 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: deterministic synthetic fixtures through an injected transport; no network.
 import { describe, expect, it } from 'vitest';
 import { createDefaultContext, parseChapter, serializeChapter } from '@manga-happiness/extractor-sdk';
 import type { HttpRequest, JsonValue, Manga, SourceManifest } from '@manga-happiness/extractor-sdk';
 import chapterFixture from '../fixtures/chapter.json' with { type: 'json' };
+import chapterPage from '../fixtures/chapter-page.html?raw';
 import chapterLocked from '../fixtures/chapter-locked.json' with { type: 'json' };
 import chapters from '../fixtures/chapters.json' with { type: 'json' };
 import genres from '../fixtures/genres.json' with { type: 'json' };
@@ -41,6 +42,7 @@ const manga: Manga = {
   url: `${SITE}/series/synthetic-comic`,
   metadata: { id: '101', slug: 'synthetic-comic' },
 };
+const html = (body: string) => new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVZkAAAAASUVORK5CYII='), (value) =>
   value.charCodeAt(0),
 );
@@ -48,6 +50,8 @@ const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAA
 interface Setup {
   hideNovels?: boolean;
   sortPagesByFilename?: boolean;
+  chapterPagesFromHtml?: boolean;
+  site?: Record<string, () => Response>;
   preferences?: Record<string, JsonValue>;
   routes?: Record<string, () => Response>;
 }
@@ -67,6 +71,7 @@ function fixture(setup: Setup = {}) {
     baseUrl: SITE,
     ...(setup.hideNovels ? { hideNovelsListedAsComics: true } : {}),
     ...(setup.sortPagesByFilename ? { sortPagesByFilename: true } : {}),
+    ...(setup.chapterPagesFromHtml ? { chapterPagesFromHtml: true } : {}),
   })(
     createDefaultContext({
       preferences: setup.preferences ?? {},
@@ -76,6 +81,15 @@ function fixture(setup: Setup = {}) {
           const url = new URL(input.url);
 
           if (url.hostname === 'cdn.example.test') return new Response(png, { headers: { 'content-type': 'image/png' } });
+
+          if (url.hostname === 'example.test') {
+            const page = setup.site?.[url.pathname];
+
+            if (!page) throw new Error('Unexpected controlled request');
+
+            return page();
+          }
+
           if (url.hostname !== 'api.example.test') throw new Error('Unexpected controlled host');
 
           if (url.pathname === '/api/query') {
@@ -325,6 +339,66 @@ describe('Iken pages and images', () => {
 
     await expect(empty.getPageList(chapter)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
     await expect(empty.getPageList({ ...chapter, id: 'chapter-3' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
+  it('reads pages from the API by default, never from the chapter HTML', async () => {
+    const { source, requests } = fixture({ site: { '/series/synthetic-comic/chapter-3': () => html(chapterPage) } });
+
+    expect(await source.getPageList(chapter)).toHaveLength(3);
+    expect(requests.map((request) => new URL(request.url).href)).toEqual([`https://api.example.test/api/chapter?chapterId=9003`]);
+  });
+
+  it('reads pages from the chapter HTML when configured, in document order with resolved URLs', async () => {
+    const { source, requests } = fixture({
+      chapterPagesFromHtml: true,
+      site: { '/series/synthetic-comic/chapter-3': () => html(chapterPage) },
+    });
+    const pages = await source.getPageList(chapter);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ url: `${SITE}/series/synthetic-comic/chapter-3`, destination: 'document' });
+    expect(pages.map((page) => [page.id, page.index, page.imageUrl])).toEqual([
+      ['9003:0', 0, 'https://cdn.example.test/101/9003/page%2001.webp'],
+      ['9003:1', 1, `${SITE}/storage/101/9003/page%2002.webp`],
+      ['9003:2', 2, 'https://cdn.example.test/101/9003/page%2003.webp'],
+    ]);
+    const image = await source.getImage(pages[0]!);
+
+    expect(new Uint8Array(await new Response(image.body).arrayBuffer())).toEqual(png);
+  });
+
+  it('builds the chapter HTML address from the chapter URL when metadata lacks the slugs', async () => {
+    const { source, requests } = fixture({
+      chapterPagesFromHtml: true,
+      site: { '/series/synthetic-comic/chapter-3': () => html(chapterPage) },
+    });
+
+    expect(await source.getPageList({ ...chapter, metadata: {} })).toHaveLength(3);
+    expect(requests[0]?.url).toBe(`${SITE}/series/synthetic-comic/chapter-3`);
+    await expect(source.getPageList({ ...chapter, url: 'https://elsewhere.test/x', metadata: {} })).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+  });
+
+  it('fails chapter HTML without reader images, with broken images or with HTTP errors, never with an empty list', async () => {
+    const empty = fixture({
+      chapterPagesFromHtml: true,
+      site: { '/series/synthetic-comic/chapter-3': () => html('<html><body><img src="/logo.webp" /></body></html>') },
+    }).source;
+
+    await expect(empty.getPageList(chapter)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    const broken = fixture({
+      chapterPagesFromHtml: true,
+      site: { '/series/synthetic-comic/chapter-3': () => html('<div class="comic-images-wrapper"><img alt="lazy" /></div>') },
+    }).source;
+
+    await expect(broken.getPageList(chapter)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    const missing = fixture({
+      chapterPagesFromHtml: true,
+      site: { '/series/synthetic-comic/chapter-3': () => new Response('Not found', { status: 404 }) },
+    }).source;
+
+    await expect(missing.getPageList(chapter)).rejects.toMatchObject({ code: 'HTTP_ERROR', details: { status: 404 } });
   });
 
   it('never treats challenge HTML as an image', async () => {

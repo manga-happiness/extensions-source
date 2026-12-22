@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt, Filters.kt), ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt, Filters.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: the Kotlin `open` members as one options object of a TypeScript factory, with the English labels of messages_en.
 import type { Choice, SourceManifest } from '@manga-happiness/extractor-sdk';
 
@@ -16,6 +16,11 @@ export interface IkenOptions {
   sortPagesByFilename?: boolean;
   /** Hide novels that `api/query` lists as comics, using the ids of `api/posts` (upstream `hideNovelsListedAsComics`). */
   hideNovelsListedAsComics?: boolean;
+  /**
+   * Read the page images from the chapter HTML (`img[data-reader-page-image], .comic-images-wrapper img`) instead of
+   * `api/chapter` (upstream `chapterPagesFromHtml`, default false).
+   */
+  chapterPagesFromHtml?: boolean;
   statusFilterKey?: string;
   statusFilterOptions?: Choice[];
   typeFilterKey?: string;
