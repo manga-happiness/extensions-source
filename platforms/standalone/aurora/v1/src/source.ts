@@ -2,8 +2,9 @@
 // Adapted from Keiyoushi extensions-source, lib-multisrc/aurora/Aurora.kt, ef952a64df831c33c29c276d9c283b4cd7633ce1;
 // Keiyoushi/Tachiyomi contributors.
 // Changes: SDK source factory with options for the members sources override; shared context quotas, cancellable
-// waits, typed errors instead of empty results, update flags, a catalogue lookup for works restored without type, and
-// the browser headers of each request's `Fetch` kind from `src/fetch-headers.ts`.
+// waits, typed errors instead of empty results, update flags, a catalogue lookup for works restored without type, the
+// browser headers of each request's `Fetch` kind from `src/fetch-headers.ts`, and a failure of its own when the reader
+// gate asks for its human check.
 import {
   createDefaultContext,
   defineSource,
@@ -77,6 +78,17 @@ const CLEAN = /\\{2,}/g;
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
 
+/** `error.code` of a refusal of the site's API. */
+const refusalCode = (body: string) => {
+  try {
+    const value = JSON.parse(body) as { error?: { code?: unknown } } | null;
+
+    return text(value?.error?.code);
+  } catch {
+    return undefined;
+  }
+};
+
 const imageUrl = (page: Page) => {
   if (!page.imageUrl) throw new SourceError('INVALID_ARGUMENT', 'Page reference lacks its image URL');
 
@@ -122,9 +134,17 @@ export function createAuroraSource(options: AuroraOptions): SourceFactory {
         });
 
         if (!response.ok) {
-          await response.body?.cancel();
+          const details = { url: input.url, status: response.status };
 
-          throw new SourceError('HTTP_ERROR', 'Aurora request failed', { url: input.url, status: response.status });
+          // The gate's Turnstile passes in a person's own browser and rejects the ones a host drives, so opening a
+          // verification would not help.
+          if (response.status === 403 && refusalCode(await response.text()) === 'captcha_required') {
+            throw new SourceError('SERVER_BLOCKED', 'Aurora asks for a human check it only accepts from a personal browser', details);
+          }
+
+          await response.body?.cancel().catch(() => undefined);
+
+          throw new SourceError('HTTP_ERROR', 'Aurora request failed', details);
         }
 
         return response;

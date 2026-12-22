@@ -377,6 +377,31 @@ describe('Aurora pages and images', () => {
     await expect(challenge.source.getImage(pages[0]!)).rejects.toMatchObject({ code: 'CHALLENGE' });
   });
 
+  it('tells the human check of the gate from other refusals, without waiting or asking again', async () => {
+    const refusing = (response: () => Response) =>
+      fixture((_, url) => {
+        if (url.pathname === '/manga/obra-sintetica/12.5') return rsc(lockedRsc);
+
+        return url.pathname === '/api/gate/start' ? response() : undefined;
+      });
+    const captcha = refusing(() =>
+      Response.json({ error: { code: 'captcha_required', message: 'Verificacao humana necessaria' } }, { status: 403 }),
+    );
+
+    await expect(captcha.source.getPageList(await chapter(captcha.source))).rejects.toMatchObject({ code: 'SERVER_BLOCKED' });
+    expect(captcha.requests.at(-1)!.url).toBe(`${BASE}/api/gate/start`);
+    expect(captcha.requests.filter((request) => request.url === `${BASE}/api/gate/start`)).toHaveLength(1);
+
+    for (const response of [() => new Response('Forbidden', { status: 403 }), () => Response.json({ error: null }, { status: 403 })]) {
+      const other = refusing(response);
+
+      await expect(other.source.getPageList(await chapter(other.source))).rejects.toMatchObject({
+        code: 'HTTP_ERROR',
+        details: { status: 403 },
+      });
+    }
+  });
+
   it('cancels the gate wait with the operation signal', async () => {
     const controller = new AbortController();
     const { source, requests } = fixture((_, url) => {

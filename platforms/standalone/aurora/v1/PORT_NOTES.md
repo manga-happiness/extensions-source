@@ -33,6 +33,12 @@ request of the source), the gate constants `gateWaitMs` (10 s), `gateRetryDelayM
   then `/gate/callback?token=` up to `gateAttempts` times, retrying only `gate_error=too_fast`. Each image URL is
   decrypted with the chapter key of `/api/atfield/key?v=&e=` (cached per source instance by `v`/`e`): a pure
   TypeScript HMAC-SHA256 keystream (`src/hmac-sha256.ts`), because source code has no Node or JVM crypto.
+- Human check: since December 2026 `gate/start` answers 403 `captcha_required` until a person passes the reader's
+  Turnstile, which then holds for some hours in that browser. On 2026-12-22 it passed in a personal browser and failed
+  for the same person, computer and network in browsers a program drives: the runtime's verification window and the
+  remote desktop of the application's container, tried with a port that opened a verification there. The port does not
+  disguise that browser, so it asks for no verification: these chapters fail with `SERVER_BLOCKED`, while lists,
+  search and details keep working. Upstream fails there with the plain HTTP error.
 - Requests carry the browser headers of their upstream `Fetch` kind (`src/fetch-headers.ts`, from core
   `keiyoushi/network/BrowserHeaders.kt`): work and list pages and the gate link as `Fetch.DOCUMENT`
   (`Upgrade-Insecure-Requests`, the Chrome document `Accept`, `Sec-Fetch-Site`/`Mode: navigate`/`User: ?1`/`Dest:
