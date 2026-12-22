@@ -1,14 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../VrfSigner.kt,
-// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: Web Crypto HMAC-SHA256 and AES-GCM plus `DecompressionStream('deflate-raw')` instead of the
 // Android Base64, keiyoushi.utils and an OkHttp interceptor; the source builds each `/api/` URL with its
 // `vrf` from the injected clock before handing it to the SDK transport, reads encrypted bodies within a
-// byte bound and fails with typed errors (`UNSUPPORTED_CAPABILITY` without Web Crypto or deflate-raw).
+// byte bound and fails with typed errors (`UNSUPPORTED_CAPABILITY` without Web Crypto or deflate-raw). The
+// keys come from the source (read by an automatic browser task, `site-keys.ts`); the keys of revision
+// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f remain for hosts without one.
 import { SourceError } from '@manga-happiness/extractor-sdk';
 
-const SIGN_KEY = '094a0f89c9824dc1c39867de5ad376c0173f4f48554d3bed808732de70132e96';
-const DATA_KEY = 'b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7';
+/** The keys a request is signed and its response decrypted with: the `vrf` prefix and two hex keys. */
+export interface SiteKeys {
+  prefix: string;
+  sign: string;
+  data: string;
+}
+
+/** The keys the site used at revision 8f3b1eac, for hosts that cannot read the current ones. */
+export const PINNED_KEYS: SiteKeys = {
+  prefix: 'utl',
+  sign: '094a0f89c9824dc1c39867de5ad376c0173f4f48554d3bed808732de70132e96',
+  data: 'b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7',
+};
 const IV_SIZE = 12;
 const TAG_SIZE = 16;
 const PERIOD_MS = 10 * 60 * 1000;
@@ -80,14 +93,14 @@ export function vrfPeriod(nowMs: number): string {
   return Math.floor(nowMs / PERIOD_MS).toString(36);
 }
 
-/** `utl.{period}.{first 16 URL-safe base64 characters of HMAC-SHA256("{period}\n{target}")}`. */
-export async function signVrf(target: string, nowMs: number): Promise<string> {
+/** `{prefix}.{period}.{first 16 URL-safe base64 characters of HMAC-SHA256("{period}\n{target}")}`. */
+export async function signVrf(target: string, nowMs: number, keys: SiteKeys = PINNED_KEYS): Promise<string> {
   const subtle = subtleCrypto();
   const period = vrfPeriod(nowMs);
-  const key = await subtle.importKey('raw', hexBytes(SIGN_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await subtle.importKey('raw', hexBytes(keys.sign), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await subtle.sign('HMAC', key, new TextEncoder().encode(`${period}\n${target}`)));
 
-  return `utl.${period}.${base64Url(mac).slice(0, 16)}`;
+  return `${keys.prefix}.${period}.${base64Url(mac).slice(0, 16)}`;
 }
 
 /** The signed API URL: the encoded path and query as sent, then `vrf` over both, as the upstream interceptor. */
@@ -96,12 +109,13 @@ export async function signedApiUrl(
   apiPath: string,
   params: ReadonlyArray<readonly [string, string]>,
   nowMs: number,
+  keys: SiteKeys = PINNED_KEYS,
 ): Promise<string> {
   if (!apiPath.startsWith('/api/')) throw new RangeError('Only /api/ paths are signed');
   const query = encodedQuery(params);
   const target = query ? `${apiPath}?${query}` : apiPath;
 
-  return `${origin}${target}${query ? '&' : '?'}vrf=${encodeQueryComponent(await signVrf(target, nowMs))}`;
+  return `${origin}${target}${query ? '&' : '?'}vrf=${encodeQueryComponent(await signVrf(target, nowMs, keys))}`;
 }
 
 async function boundedBytes(stream: ReadableStream<Uint8Array>, limit: number, what: string): Promise<Uint8Array> {
@@ -139,7 +153,7 @@ async function boundedBytes(stream: ReadableStream<Uint8Array>, limit: number, w
  * A response the API marked `x-enc: 1` as plain JSON: a 12-byte IV, then AES-GCM (tag last) over raw deflate.
  * Any other response passes unchanged, as upstream.
  */
-export async function decryptedResponse(response: Response): Promise<Response> {
+export async function decryptedResponse(response: Response, keys: SiteKeys = PINNED_KEYS): Promise<Response> {
   if (response.headers.get('x-enc') !== '1') return response;
   if (!response.body) throw new SourceError('INVALID_RESPONSE', 'MangaFire encrypted response has no body');
   const body = await boundedBytes(response.body, MAX_ENCRYPTED_BYTES, 'encrypted response');
@@ -153,7 +167,7 @@ export async function decryptedResponse(response: Response): Promise<Response> {
   let compressed: ArrayBuffer;
 
   try {
-    const key = await subtle.importKey('raw', hexBytes(DATA_KEY), { name: 'AES-GCM' }, false, ['decrypt']);
+    const key = await subtle.importKey('raw', hexBytes(keys.data), { name: 'AES-GCM' }, false, ['decrypt']);
 
     compressed = await subtle.decrypt({ name: 'AES-GCM', iv: body.slice(0, IV_SIZE) }, key, body.slice(IV_SIZE));
   } catch (error) {

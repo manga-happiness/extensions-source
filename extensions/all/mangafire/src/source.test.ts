@@ -20,7 +20,8 @@ import pages from '../fixtures/pages.json' with { type: 'json' };
 import captcha from '../fixtures/captcha.json' with { type: 'json' };
 import keyRetired from '../fixtures/key-retired.json' with { type: 'json' };
 import { sources } from './index.js';
-import { signVrf } from './vrf.js';
+import { PINNED_KEYS, signVrf } from './vrf.js';
+import type { SiteKeys } from './vrf.js';
 
 const SITE = 'https://mangafire.to';
 
@@ -34,6 +35,8 @@ interface Harness {
   onSleep?: () => void;
   /** Answer successful API responses as the site does: `x-enc: 1`, AES-GCM over raw deflate. */
   encrypt?: boolean;
+  /** Keys requests may be signed with, told apart by their `vrf` prefix; the pinned keys by default. */
+  keys?: SiteKeys[];
 }
 
 const DATA_KEY = 'b60ceae8b003f9d2e44e28cd96bc90b041c675b05a2062bbad46032ee2783ec7';
@@ -53,19 +56,21 @@ async function encrypted(response: Response): Promise<Response> {
 }
 
 /** Every API request carries the vrf of its own encoded path and query, for the period the vrf names. */
-async function expectSigned(raw: string) {
+async function expectSigned(raw: string, keys: SiteKeys[] = [PINNED_KEYS]) {
   const at = raw.search(/[?&]vrf=/);
 
   expect(at).toBeGreaterThan(0);
   const target = raw.slice(new URL(raw).origin.length, at);
   const vrf = decodeURIComponent(raw.slice(at + '?vrf='.length));
-  const period = /^utl\.([0-9a-z]+)\./.exec(vrf)?.[1];
+  const [, prefix, period] = /^([A-Za-z0-9]+)\.([0-9a-z]+)\./.exec(vrf) ?? [];
+  const used = keys.find((candidate) => candidate.prefix === prefix);
 
   expect(period).toBeDefined();
-  expect(vrf).toBe(await signVrf(target, parseInt(period!, 36) * 600000));
+  expect(used).toBeDefined();
+  expect(vrf).toBe(await signVrf(target, parseInt(period!, 36) * 600000, used));
 }
 
-function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSleep, encrypt = false }: Harness) {
+function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSleep, encrypt = false, keys }: Harness) {
   const requests: HttpRequest[] = [];
   let now = 0;
   const context = createDefaultContext({
@@ -84,7 +89,7 @@ function harness({ id = 'en.mangafire', preferences = {}, route, browser, onSlee
         const url = new URL(input.url);
 
         if (url.pathname.startsWith('/api/')) {
-          await expectSigned(input.url);
+          await expectSigned(input.url, keys);
           expect(input.headers?.Accept).toBe('application/json');
         }
 
@@ -724,7 +729,7 @@ describe('MangaFire captcha through SDK browser verification', () => {
     expect(fake.unsubscribed()).toBe(1);
   });
 
-  it('reports retired keys as a gap of the port, without verification or a second request', async () => {
+  it('reports retired keys as a gap on a host without browser tasks, without verification or a second request', async () => {
     const fake = fakeBrowser(() => undefined);
     const { source, requests } = harness({ browser: fake.browser, route: () => Response.json(keyRetired, { status: 403 }) });
 

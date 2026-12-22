@@ -7,7 +7,7 @@ replace the terms of the adapted upstream code below.
 ## Keiyoushi extensions-source
 
 - Upstream: https://github.com/keiyoushi/extensions-source
-- Reference: `8f3b1eaca08074f3f7d10cc036d6a4339461ee6f`
+- Reference: `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`
 - Paths: `src/all/mangafire/`.
 - Attribution: Keiyoushi extensions-source and its contributors, including the
   Tachiyomi extensions contributors whose work the project continues.

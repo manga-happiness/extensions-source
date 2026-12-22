@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../Dto.kt,
-// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript response types with explicit validation, SDK models with textual IDs and opaque
 // metadata, ISO UTC dates, a plain-text description instead of `MarkdownDescription` (rating and year,
 // synopsis paragraphs read with the SDK HTML helpers, site links) and alternative titles as

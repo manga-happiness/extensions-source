@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi MangaFire.kt and Dto.kt (src/all/mangafire) at
-// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f, plus the older `/manga/{slug}.{hid}` work form that backups
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa, plus the older `/manga/{slug}.{hid}` work form that backups
 // keep and whose hid the pinned `getHid` still reads; Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between upstream work/chapter URLs and the port's textual references.
 // Chapter URLs of earlier revisions (`{work}/{numeric id}-chapter-…`, `{work}/volume/{numeric id}`) name IDs

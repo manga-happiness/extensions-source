@@ -1,7 +1,7 @@
 # MangaFire controlled fixtures
 
 Synthetic responses following the pages and DTOs at Keiyoushi commit
-`8f3b1eaca08074f3f7d10cc036d6a4339461ee6f`. They are deterministic contract/parsing fixtures, not captured
+`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`. They are deterministic contract/parsing fixtures, not captured
 evidence of current website availability. No credentials or downloaded manga
 content are included.
 

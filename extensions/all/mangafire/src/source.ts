@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../MangaFire.kt,
-// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript per-language factories on the public SDK; VRF-signed `/api/v2/` URLs built
 // before the shared transport and encrypted bodies read before parsing, chapter references of earlier
 // API generations refused with a refresh request, the captcha mapped to SDK browser verification, typed errors instead of
 // empty successes, selective update flags, cancellation, shared context quotas (2 requests per second to
 // the site host only, image hosts unthrottled), preferences as SDK definitions (content rating as one switch
-// per rating), no automatic captcha solving and retired site keys reported as a gap instead of read in a WebView.
+// per rating), no automatic captcha solving, and the site keys read by an automatic browser task (once per instance
+// and again once per retired key) instead of a WebView, keeping the pinned keys on hosts without browser tasks.
 import {
   createDefaultContext,
   defineSource,
@@ -19,6 +20,7 @@ import {
   sourceIdText,
 } from '@manga-happiness/extractor-sdk';
 import type {
+  BrowserCapability,
   Chapter,
   JsonValue,
   Manga,
@@ -46,7 +48,9 @@ import {
 import type { ChapterDto, MangaDetailsDto, MangaDto, PagesResponse, TagDto, VolumeDto } from './dto.js';
 import { CONTENT_RATINGS, filterDefinitions, filterParams } from './filters.js';
 import { mangaFireIdentity } from './identity.js';
-import { decryptedResponse, isKeyRetired, signedApiUrl } from './vrf.js';
+import { readSiteKeys } from './site-keys.js';
+import { decryptedResponse, isKeyRetired, PINNED_KEYS, signedApiUrl } from './vrf.js';
+import type { SiteKeys } from './vrf.js';
 
 export const SITE = 'https://mangafire.to';
 const SITE_HOST = new URL(SITE).hostname;
@@ -125,49 +129,91 @@ export const createMangaFireSource =
       const verification = new CaptchaVerification(context, SITE);
       const authorTags = new Map<string, AuthorTag | null>();
 
+      // Upstream reads the site's keys with a WebView; without automatic browser tasks the pinned keys stay.
+      const browser = context.browser?.run ? (context.browser as BrowserCapability & Required<Pick<BrowserCapability, 'run'>>) : undefined;
+      let keys: SiteKeys | undefined;
+      let reading: Promise<SiteKeys> | undefined;
+      /**
+       * The keys to sign with: read once per instance, and read again only when [retired] are still the current
+       * ones (another request may have read new keys meanwhile). Concurrent requests share one reading.
+       */
+      const currentKeys = (options: OperationOptions, retired?: SiteKeys): Promise<SiteKeys> => {
+        if (!browser) return Promise.resolve(PINNED_KEYS);
+        if (keys && keys !== retired) return Promise.resolve(keys);
+
+        reading ??= readSiteKeys(context.http, browser, SITE, options)
+          .then((read) => (keys = read))
+          .finally(() => {
+            reading = undefined;
+          });
+
+        return reading;
+      };
+
       const api = async <T>(path: string, params: Params, options: OperationOptions, pageUrl: string): Promise<T> => {
+        let used = await currentKeys(options);
         // Signed again for each attempt: the signature names the current 10-minute period.
         const send = async () =>
           context.http.request({
-            url: await signedApiUrl(SITE, path, params, context.clock.now()),
+            url: await signedApiUrl(SITE, path, params, context.clock.now(), used),
             headers: API_HEADERS,
             ...(options.signal ? { signal: options.signal } : {}),
           });
         const failure = (status: number) =>
           new SourceError('HTTP_ERROR', 'MangaFire API request failed', { url: `${SITE}${path}`, status });
-        /** The 403 body, refused at once when the site retired the keys the source signs with. */
-        const forbidden = async (rejected: Response) => {
+        /**
+         * The 403 body. Keys the site retired are read again once and the request repeated once, as upstream;
+         * without automatic browser tasks the source cannot read them and reports the gap.
+         */
+        const forbidden = async (rejected: Response, retry: boolean): Promise<{ body: string; response?: Response }> => {
           const body = await rejected.text();
 
-          if (isKeyRetired(403, body)) {
-            // Upstream reads the new keys by running the site's script in a WebView; the SDK gives sources no
-            // script execution, so this is a gap of the port rather than a failure a retry could fix.
+          if (!isKeyRetired(403, body)) return { body };
+
+          if (!browser) {
             throw new SourceError(
               'UNSUPPORTED_CAPABILITY',
-              "MangaFire retired the API keys this source signs with; reading the site's new keys needs a browser script, which the SDK does not offer",
+              "MangaFire retired the API keys this source signs with; reading the site's new keys needs automatic browser tasks, which this host does not offer",
               { url: `${SITE}${path}`, status: 403, reason: 'key_retired' },
             );
           }
 
-          return body;
+          if (!retry) {
+            throw new SourceError('HTTP_ERROR', 'MangaFire refused the keys it revealed', {
+              url: `${SITE}${path}`,
+              status: 403,
+              reason: 'key_retired',
+            });
+          }
+
+          used = await currentKeys(options, used);
+          const repeated = await send();
+
+          return repeated.status === 403 ? forbidden(repeated, false) : { body: '', response: repeated };
         };
         let response = await send();
 
         if (response.status === 403) {
-          if (!isCaptchaRequired(403, await forbidden(response))) throw failure(403);
+          const first = await forbidden(response, true);
 
-          await verification.verify(pageUrl, options);
-          response = await send();
+          if (first.response) {
+            response = first.response;
+          } else {
+            if (!isCaptchaRequired(403, first.body)) throw failure(403);
 
-          if (response.status === 403) {
-            if (isCaptchaRequired(403, await forbidden(response))) {
-              throw new SourceError('INTERVENTION_REQUIRED', 'MangaFire still requires its captcha after verification', {
-                url: pageUrl,
-                reason: 'captcha_required',
-              });
+            await verification.verify(pageUrl, options);
+            response = await send();
+
+            if (response.status === 403) {
+              if (isCaptchaRequired(403, (await forbidden(response, false)).body)) {
+                throw new SourceError('INTERVENTION_REQUIRED', 'MangaFire still requires its captcha after verification', {
+                  url: pageUrl,
+                  reason: 'captcha_required',
+                });
+              }
+
+              throw failure(403);
             }
-
-            throw failure(403);
           }
         }
 
@@ -177,7 +223,7 @@ export const createMangaFireSource =
           throw failure(response.status);
         }
 
-        return readSourceJson<T>(await decryptedResponse(response), `${SITE}${path}`);
+        return readSourceJson<T>(await decryptedResponse(response, used), `${SITE}${path}`);
       };
 
       const mangaList = async (params: Params, page: number, options: OperationOptions): Promise<MangasPage> => {

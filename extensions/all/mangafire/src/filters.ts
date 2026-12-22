@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/all/mangafire/.../Filters.kt,
-// 8f3b1eaca08074f3f7d10cc036d6a4339461ee6f; Keiyoushi/Tachiyomi contributors.
+// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions; each tri-state genre group becomes include/exclude multi-selects,
 // the content rating default comes from the source preferences, the genre, theme and demographic options
 // are a static copy of the site's `/api/v2/filter-options` instead of fetched filter data, and the

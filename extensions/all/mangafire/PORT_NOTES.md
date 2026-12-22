@@ -1,12 +1,13 @@
 # MangaFire port notes
 
 Reference: Keiyoushi `src/all/mangafire` at
-`8f3b1eaca08074f3f7d10cc036d6a4339461ee6f` (extension version code 43, "MangaFire:
-fix API"), under Apache-2.0: `MangaFire.kt`, `Dto.kt`, `Filters.kt`, `VrfSigner.kt`
-and `ChallengeSolverInterceptor.kt`. The TypeScript files identify their
+`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa` (extension version code 44), under
+Apache-2.0: `MangaFire.kt`, `Dto.kt`, `Filters.kt`, `VrfSigner.kt` and
+`ChallengeSolverInterceptor.kt`. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
 and exact license terms. Version 1.1.0 follows that revision after the site
-replaced its `/api/` routes (they answer 404) with `/api/v2/`.
+replaced its `/api/` routes (they answer 404) with `/api/v2/`; version 1.2.0 reads
+the site's current keys, as upstream does from that revision.
 
 Like upstream, the workspace yields one source per language (`en`, `es`,
 `es-419`, `fr`, `ja`, `pt`, `pt-BR`), all on `https://mangafire.to`, published
@@ -71,15 +72,24 @@ raw deflate; the source decrypts it with Web Crypto and inflates it with
 either. Other responses pass unchanged, as upstream. Tests compare the signature
 with a Node `crypto` transcription and decrypt bodies encrypted the same way.
 
-Retired keys: the site retires its signing and response keys with each rebuild
-(at least daily) and answers `403 {"code":"key_retired"}`. Upstream later reads the
-current keys by running the site's obfuscated `polyfill-*.js` in a WebView with
-`SubtleCrypto.importKey` hooked, and retries once. The SDK gives sources no script
-execution, in the managed browser or elsewhere, and the keys never appear in
-observable traffic, so the port keeps the keys of its pinned revision and reports
+Site keys: the site changes its signing and response keys with each rebuild (at
+least daily) and answers `403 {"code":"key_retired"}` to requests signed with old
+ones. As upstream, the source reads the current keys before its first API request:
+it finds the address of the site's `polyfill-*.js` module in the home page, then an
+automatic browser task of the SDK (`context.browser.run`, capability
+`browserAutomation`, which needs SDK 1.2.0) opens `/robots.txt` of the site and
+evaluates the upstream page script there. The script hooks
+`SubtleCrypto.prototype.importKey`, imports the module and asks its signing function
+for one URL, which yields the `vrf` prefix, the HMAC key and the AES-GCM key. No
+person, verification or remote desktop is involved, and cookies the site sets in the
+task never reach the session. The keys stay in memory for the source instance; a
+`key_retired` answer reads them again once (unless another request already did) and
+repeats the request once, and a second `key_retired` is an `HTTP_ERROR`. Keys that
+are not a short alphanumeric prefix and two 64-digit hex keys are an
+`INVALID_RESPONSE`. On a host without automatic browser tasks the source signs with
+the keys of revision `8f3b1eaca08074f3f7d10cc036d6a4339461ee6f` and reports
 `key_retired` as the non-retryable `UNSUPPORTED_CAPABILITY` (`reason:
-"key_retired"`) without verification or another request; other 403 bodies stay
-`HTTP_ERROR`. The source works again only once the SDK can obtain the keys.
+"key_retired"`); other 403 bodies stay `HTTP_ERROR`.
 
 Challenge: a 403 whose JSON body is `{"error":"captcha_required"}` is the
 MangaFire shape-selecting captcha. The source asks the SDK browser verification
@@ -97,7 +107,7 @@ transport and recovery.
 
 Not ported, deliberately: the `solve_captcha` preference and its automatic
 solver (`assets/solver.html` loads OpenCV.js from a third-party host and runs
-injected script in a WebView; the SDK gives sources no script execution, and
+injected script in a WebView to solve a captcha meant for people, and
 automatic captcha solving is out of scope), the replay of the WebView's
 `sec-ch-ua` client hints (the runtime owns the browser identity and headers),
 the deep link `getMangaByUrl` and related works (`getRelatedMangaList` through
