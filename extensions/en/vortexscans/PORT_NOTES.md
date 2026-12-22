@@ -1,7 +1,7 @@
 # Vortex Scans port notes
 
 Reference: Keiyoushi `src/en/vortexscans` and `lib-multisrc/iken` at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`, under Apache-2.0. The TypeScript files identify their
+`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`, under Apache-2.0. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
 and exact license terms.
 
@@ -11,9 +11,10 @@ Upstream identity:
 
 ## Port
 
-`VortexScans.kt` only sets `hideNovelsListedAsComics = true` on top of the iken platform, with the base URL
-`https://vortexscans.org` (API `https://api.vortexscans.org`). The source calls the `platforms/standalone/iken/v1` factory with those
-values; the behavior (catalog, filters, details, chapters, locked chapters, pages, images, errors and what was not
+`VortexScans.kt` only sets `hideNovelsListedAsComics = true` and `chapterPagesFromHtml = true` on top of the iken
+platform, with the base URL `https://vortexscans.org` (API `https://api.vortexscans.org`). The site's `api/chapter`
+answers 401, so upstream reads the pages from the chapter HTML since `3b0a5e269d` ("Vortexscans : fix 401"), and so does
+this port. The source calls the `platforms/standalone/iken/v1` factory with those values; the behavior (catalog, filters, details, chapters, locked chapters, pages, images, errors and what was not
 ported) is described in `platforms/standalone/iken/v1/PORT_NOTES.md`.
 
 Capabilities: popular, latest updates, filters with dynamic genres, the "Show inaccessible chapters" preference,
