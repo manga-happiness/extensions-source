@@ -63,4 +63,5 @@ work) returns `manga: null` / `unmatched`.
 - Upstream's one-time cleanup of old preference keys and its legacy `slug_map_v2`
   preference: they only migrate Android preferences of older extension versions.
 - Deviation: the creator filter lists artists then authors; upstream listed the artists
-  twice while sending authors for the second half.
+  twice while sending authors for the second half. Its first choice, blank upstream, is
+  named "All" like the other filters.

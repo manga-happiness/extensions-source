@@ -2,7 +2,8 @@
 // Adapted from Keiyoushi extensions-source, src/en/asurascans (Filters.kt and getFilterList of AsuraScans.kt),
 // ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions and validation; the creator choices list artists then authors (upstream listed
-// the artists twice while sending authors for the second half) and the minimum chapter count must be a number.
+// the artists twice while sending authors for the second half) after an "All" choice (blank upstream), and the minimum
+// chapter count must be a number.
 import { resolveFilters, SourceError } from '@manga-happiness/extractor-sdk';
 import type { FilterDefinition, JsonValue } from '@manga-happiness/extractor-sdk';
 import type { CreatorsDto, GenreDto } from './dto.js';
@@ -76,7 +77,7 @@ export function filterDefinitions(genres: GenreDto[], creators: CreatorsDto): Fi
       dynamic: true,
       defaultValue: '',
       choices: [
-        { value: '', label: '' },
+        { value: '', label: 'All' },
         ...creators.artists.map((name) => ({ value: `artist:${name}`, label: name })),
         ...creators.authors.map((name) => ({ value: `author:${name}`, label: name })),
       ],

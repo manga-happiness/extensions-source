@@ -119,7 +119,7 @@ describe('Asura Scans catalogue port', () => {
       ],
     });
     expect(filters.find((filter) => filter.id === 'creator')?.choices).toEqual([
-      { value: '', label: '' },
+      { value: '', label: 'All' },
       { value: 'artist:Fixture Artist', label: 'Fixture Artist' },
       { value: 'author:Fixture Author', label: 'Fixture Author' },
       { value: 'author:Second Author', label: 'Second Author' },
