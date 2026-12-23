@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, lib-multisrc/madara (Madara.getFilterList/addFilters, Filters.kt and
-// assets/i18n), f8f1cfa97451f0920ede37d9c9e092fc859abe65; Keiyoushi/Tachiyomi contributors.
+// assets/i18n), f8f1cfa97451f0920ede37d9c9e092fc859abe65, with the status and adult content queries of
+// e251d16956bc8dd6bedddec7ed1e9dace6411509; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions with stable values, labels for the platform's languages and the WP Manga form fields.
 import { resolveFilters, SourceError } from '@manga-happiness/extractor-sdk';
 import type { FilterDefinition, JsonValue } from '@manga-happiness/extractor-sdk';
@@ -191,8 +192,7 @@ const sort = (body: URLSearchParams, key: string) => {
 export const browseSort = sort;
 
 /** Appends the WP Manga query of the search filters, in the upstream filter order. */
-export function appendFilters(body: URLSearchParams, filters: MadaraSearchFilters, initialMetaQueryIndex: number): void {
-  let meta = initialMetaQueryIndex;
+export function appendFilters(body: URLSearchParams, filters: MadaraSearchFilters): void {
   let taxonomy = 0;
 
   for (const [name, value] of filters.texts) {
@@ -204,10 +204,9 @@ export function appendFilters(body: URLSearchParams, filters: MadaraSearchFilter
   }
 
   if (filters.status.length) {
-    body.append(`vars[meta_query][${meta}][key]`, '_wp_manga_status');
-    body.append(`vars[meta_query][${meta}][compare]`, 'IN');
-    filters.status.forEach((state, index) => body.append(`vars[meta_query][${meta}][value][${index}]`, state));
-    meta++;
+    body.append('vars[meta_query][status][key]', '_wp_manga_status');
+    body.append('vars[meta_query][status][compare]', 'IN');
+    filters.status.forEach((state, index) => body.append(`vars[meta_query][status][value][${index}]`, state));
   }
 
   switch (filters.orderBy) {
@@ -238,10 +237,18 @@ export function appendFilters(body: URLSearchParams, filters: MadaraSearchFilter
       break;
   }
 
-  if (filters.adult) {
-    body.append(`vars[meta_query][${meta}][key]`, 'manga_adult_content');
-    body.append(`vars[meta_query][${meta}][compare]`, filters.adult === 'none' ? 'not exists' : 'exists');
-    meta++;
+  // `manga_adult_content` is a list holding "yes" on adult works, and empty or missing on the others.
+  if (filters.adult === 'none') {
+    body.append('vars[meta_query][adult][relation]', 'OR');
+    body.append('vars[meta_query][adult][0][key]', 'manga_adult_content');
+    body.append('vars[meta_query][adult][0][compare]', 'NOT EXISTS');
+    body.append('vars[meta_query][adult][1][key]', 'manga_adult_content');
+    body.append('vars[meta_query][adult][1][value]', 'yes');
+    body.append('vars[meta_query][adult][1][compare]', 'NOT LIKE');
+  } else if (filters.adult === 'only') {
+    body.append('vars[meta_query][adult][key]', 'manga_adult_content');
+    body.append('vars[meta_query][adult][value]', 'yes');
+    body.append('vars[meta_query][adult][compare]', 'LIKE');
   }
 
   if (filters.genreCondition === 'and' && filters.genres.length) body.append(`vars[tax_query][${taxonomy}][operator]`, 'AND');

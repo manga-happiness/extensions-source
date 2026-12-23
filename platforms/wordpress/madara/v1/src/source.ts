@@ -382,7 +382,7 @@ export function createMadaraSource(manifest: SourceManifest, options: MadaraOpti
 
         if (kind === 'popular') browseSort(body, '_wp_manga_views');
         else if (kind === 'latest') browseSort(body, '_latest_update');
-        else if (search.filters) appendFilters(body, search.filters, filterNonMangaItems ? 1 : 0);
+        else if (search.filters) appendFilters(body, search.filters);
 
         if (search.byAltName) {
           body.append('vars[meta_query][alternative][key]', '_wp_manga_alternative');

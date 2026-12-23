@@ -18,7 +18,9 @@ with English or Portuguese month names), `chapterAjaxPaginatedParam`, `titleHasT
   A non-blank query runs the title search and the alternative-name meta query and merges them by work.
 - Filters: author, artist and year taxonomies, status (including `upcoming`), order, adult content, genre condition
   and genres. Genres come from the archive page's genre widget (`getFilters`, dynamic), as upstream
-  `fetchFilterData`.
+  `fetchFilterData`. The status and adult content queries follow the later upstream
+  `e251d16956bc8dd6bedddec7ed1e9dace6411509`: the site's `manga_adult_content` field also exists, empty, on works that
+  are not adult, so the filter compares its value instead of asking whether it exists.
 - Details: title (own text), authors and artists without "Updating", alternative name, description paragraphs,
   cover (`data-src`, `data-lazy-src`, `data-lzl-src`, `data-cfsrc`, `data-manga-src`, largest `srcset`, `src`),
   status words, genres, tags and series type. The post ID comes from the chapter holder, the rating input, `data-post`

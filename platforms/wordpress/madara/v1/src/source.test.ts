@@ -216,19 +216,34 @@ describe('madara platform catalogue', () => {
       ['vars[tax_query][1][taxonomy]', 'wp-manga-release'],
       ['vars[tax_query][1][field]', 'name'],
       ['vars[tax_query][1][terms]', '2024'],
-      ['vars[meta_query][1][key]', '_wp_manga_status'],
-      ['vars[meta_query][1][compare]', 'IN'],
-      ['vars[meta_query][1][value][0]', 'on-going'],
-      ['vars[meta_query][1][value][1]', 'end'],
+      ['vars[meta_query][status][key]', '_wp_manga_status'],
+      ['vars[meta_query][status][compare]', 'IN'],
+      ['vars[meta_query][status][value][0]', 'on-going'],
+      ['vars[meta_query][status][value][1]', 'end'],
       ['vars[orderby]', 'post_title'],
       ['vars[order]', 'ASC'],
-      ['vars[meta_query][2][key]', 'manga_adult_content'],
-      ['vars[meta_query][2][compare]', 'not exists'],
+      ['vars[meta_query][adult][relation]', 'OR'],
+      ['vars[meta_query][adult][0][key]', 'manga_adult_content'],
+      ['vars[meta_query][adult][0][compare]', 'NOT EXISTS'],
+      ['vars[meta_query][adult][1][key]', 'manga_adult_content'],
+      ['vars[meta_query][adult][1][value]', 'yes'],
+      ['vars[meta_query][adult][1][compare]', 'NOT LIKE'],
       ['vars[tax_query][2][operator]', 'AND'],
       ['vars[tax_query][2][taxonomy]', 'wp-manga-genre'],
       ['vars[tax_query][2][field]', 'slug'],
       ['vars[tax_query][2][terms][0]', 'action'],
       ['vars[tax_query][2][terms][1]', 'fantasy'],
+    ]);
+  });
+
+  it('asks for adult works by the value of their flag', async () => {
+    const { source, requests } = fixture();
+
+    await source.getSearchManga({ page: 1, filters: { adult: 'only' } });
+    expect([...form(requests[0]!)].filter(([key]) => key.startsWith('vars[meta_query][adult]'))).toEqual([
+      ['vars[meta_query][adult][key]', 'manga_adult_content'],
+      ['vars[meta_query][adult][value]', 'yes'],
+      ['vars[meta_query][adult][compare]', 'LIKE'],
     ]);
   });
 

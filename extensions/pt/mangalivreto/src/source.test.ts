@@ -79,7 +79,7 @@ describe('Manga Livre.to port', () => {
     const result = await source.getSearchManga({ page: 1, filters: { status: ['on-going'] } });
 
     expect(result.items).toHaveLength(1);
-    expect(new URLSearchParams(String(requests[0]!.body)).get('vars[meta_query][1][value][0]')).toBe('on-going');
+    expect(new URLSearchParams(String(requests[0]!.body)).get('vars[meta_query][status][value][0]')).toBe('on-going');
   });
 
   it('reads the chapter boxes and Portuguese dates of the work page', async () => {
