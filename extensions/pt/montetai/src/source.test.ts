@@ -16,7 +16,7 @@ const NOW = Date.UTC(2026, 11, 22, 12);
 const SITE = 'https://montetaiscanlator.xyz';
 const SLUG = 'cavaleiro-sintetico';
 const html = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=UTF-8' } });
-const webp = () =>
+const webp = (contentType = 'image/webp') =>
   new Response(
     new Uint8Array([
       ...Array.from('RIFF', (char) => char.charCodeAt(0)),
@@ -27,7 +27,7 @@ const webp = () =>
       ...Array.from('WEBPVP8 ', (char) => char.charCodeAt(0)),
     ]),
     {
-      headers: { 'content-type': 'image/webp' },
+      headers: { 'content-type': contentType },
     },
   );
 
@@ -96,7 +96,7 @@ const failure = async (promise: Promise<unknown>) => {
 
 describe('Monte Tai catalog', () => {
   it('declares the implemented capabilities', () => {
-    expect(manifest.version).toBe('1.1.1');
+    expect(manifest.version).toBe('1.1.2');
     expect(manifest.capabilities).toMatchObject({
       popular: true,
       latestUpdates: true,
@@ -346,6 +346,22 @@ describe('Monte Tai pages and images', () => {
 
     expect((await failure(missing.source.getPageList(chapter))).code).toBe('INVALID_RESPONSE');
     expect((await failure(fixture().source.getPageList({ ...chapter, mangaId: 'a/b' }))).code).toBe('INVALID_ARGUMENT');
+  });
+
+  it('reads the image type from the bytes when the CDN answers a generic content type', async () => {
+    let body = () => webp('application/octet-stream');
+    const { source, requests } = fixture((url) => (url.hostname === 'cdn.montetaiscanlator.xyz' ? body() : undefined));
+    const pages = await source.getPageList(chapter);
+    const image = await source.getImage(pages[0]!);
+
+    expect(image.contentType).toBe('image/webp');
+    expect(new Uint8Array(await new Response(image.body).arrayBuffer())).toEqual(new Uint8Array(await webp().arrayBuffer()));
+    expect(requests.at(-1)).toMatchObject({ destination: 'image', initiator: pages[0]!.url });
+
+    for (const content of ['<!doctype html><html><body>Blocked</body></html>', 'not an image at all']) {
+      body = () => new Response(content, { headers: { 'content-type': 'application/octet-stream' } });
+      expect((await failure(source.getImage(pages[0]!))).code).toBe('INVALID_IMAGE');
+    }
   });
 
   it('never treats challenge HTML as an image', async () => {

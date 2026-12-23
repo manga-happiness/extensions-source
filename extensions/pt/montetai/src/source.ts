@@ -8,12 +8,12 @@
 import {
   createDefaultContext,
   defineSource,
-  fetchImage,
   htmlAttribute,
   htmlText,
   inspectChallenge,
   parseHtml,
   positivePage,
+  readImageResponse,
   resolveFilters,
   selectAll,
   selectFirst,
@@ -34,6 +34,7 @@ import type {
   SourceManifest,
 } from '@manga-happiness/extractor-sdk';
 import { monteTaiIdentity } from './identity.js';
+import { withImageSignatureType } from './image-type.js';
 import { chapterUrl, httpUrl, postIdOf, segment, seriesPath, SITE, workUrl } from './site.js';
 
 const HOUR = 3_600_000;
@@ -378,10 +379,16 @@ export const createMonteTaiSource =
         async getImage(page, options) {
           const url = pageImage(page);
 
-          return fetchImage(context, page, options, async () => ({
+          options?.signal?.throwIfAborted();
+          const response = await context.http.request({
             url,
+            destination: 'image',
+            initiator: page.url,
             headers: { Referer: `${SITE}/`, Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', 'Accept-Language': LANGUAGE },
-          }));
+            ...(options?.signal ? { signal: options.signal } : {}),
+          });
+
+          return readImageResponse(await withImageSignatureType(response), url);
         },
       };
     })(context);

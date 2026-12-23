@@ -37,8 +37,11 @@ standalone source on the public SDK and no longer depends on `platform-wordpress
   whatever path it was stored with.
 - Errors: a page without its container (catalog form, work title, chapter section, reader), a card or chapter without
   its link or title, a chapter of another work, an empty chapter list or reader and an image without `src` are
-  `INVALID_RESPONSE`, never an empty success; HTTP failures are `HTTP_ERROR`, and the SDK reports challenges. Images go
-  through the SDK `fetchImage`, which rejects challenge HTML.
+  `INVALID_RESPONSE`, never an empty success; HTTP failures are `HTTP_ERROR`, and the SDK reports challenges. Images are
+  validated by the SDK `readImageResponse`, which rejects challenge HTML.
+- Image types: the CDN answers many images as `application/octet-stream`, which upstream ignores because it decodes
+  whatever bytes arrive. A generic content type takes the image type of the file signature (JPEG, PNG, GIF, WebP,
+  AVIF); other bytes stay `INVALID_IMAGE`.
 
 Capabilities: popular, latest updates, filters (dynamic), image URL resolution and the online upstream identity.
 
