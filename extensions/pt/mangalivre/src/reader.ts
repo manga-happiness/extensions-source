@@ -85,7 +85,7 @@ export async function collectReader(
         // The SDK will resolve authorized handles; do not consume them in the UI first.
         if (
           url.origin === READER_SITE &&
-          (/^\/api\/reader\/p\/[A-Za-z0-9_-]{43}$/.test(url.pathname) ||
+          (/^\/api\/[A-Za-z0-9_-]{43}$/.test(url.pathname) ||
             url.pathname.startsWith(`/api/reader/chapter/${encodeURIComponent(mangaId)}/${encodeURIComponent(chapter.id)}/page/`))
         ) {
           return true;

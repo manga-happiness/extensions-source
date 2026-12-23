@@ -92,10 +92,15 @@ requested manga/chapter; protected page indices/counts and next-handle order are
 checked on every resolution. Known reader handle requests are reserved for SDK
 resolution instead of being consumed by the intervention UI first.
 
+Since 2026-12-23 the site serves each protected page descriptor at `/api/<handle token>`; the earlier
+`/api/reader/p/<handle token>` no longer exists. The access response, the 43-character handle tokens, the
+descriptor fields and the image edge did not change. Keiyoushi moved to the same endpoint in
+`5b8bd40827` (#22237); the port follows the published frontend and takes no code from it.
+
 `fixtures/current-access-grant.json` is the sanitized real 2026-11-21 response:
 twelve CDN pages and a grant, with its token replaced. The protected sequence
 fixture is synthetic, based on the published frontend's access/handle contract
-and the earlier observed `/api/reader/p/…` and edge image requests; it is not
+and the observed handle and edge image requests; it is not
 presented as a fresh protected-mode server response. No undocumented decryption
 or canvas screenshot acquisition is used.
 

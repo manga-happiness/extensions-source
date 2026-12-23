@@ -6,6 +6,8 @@ import { chapterPages, normalizedPages } from './pages.js';
 
 export const READER_SITE = 'https://toonlivre.net';
 export const READER_API = `${READER_SITE}/api/reader`;
+/** Protected page descriptors, at `<this>/<handle token>`. */
+export const READER_PAGES = `${READER_SITE}/api`;
 export const PROTECTED_EDGE = 'https://firstly-blessed-phoenix.edgecompute.app';
 export type ReaderScope = { id: string; generation: number };
 export type ReaderImage = { url: string; binary: boolean; edge: boolean };

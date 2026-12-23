@@ -18,6 +18,9 @@ const png = Uint8Array.from([
   68, 65, 84, 120, 156, 99, 96, 0, 2, 0, 0, 5, 0, 1, 165, 246, 69, 64, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ]);
 
+/** A request of a protected page descriptor (`/api/<handle token>`). */
+const protectedPage = (request: HttpRequest) => /^https:\/\/toonlivre\.net\/api\/[A-Za-z0-9_-]{43}$/.test(request.url);
+
 function fixture() {
   let now = 1000;
   let generation = 1;
@@ -52,7 +55,7 @@ function fixture() {
         if (overridden) return overridden;
         if (request.url.endsWith('/chapter/access')) return Response.json(access, { status: accessStatus });
         const tokens = ['Z', 'M', 'A'].map((letter) => letter.repeat(43));
-        const index = tokens.findIndex((token) => request.url.endsWith(`/p/${token}`));
+        const index = tokens.findIndex((token) => request.url === `https://toonlivre.net/api/${token}`);
 
         if (index >= 0) return Response.json(descriptors[index], { status: descriptorStatus });
         if (request.url.includes('/reader/chapter/')) {
@@ -202,11 +205,11 @@ describe('current ToonLivre reader contract', () => {
     const first = await createSource(f.context).getImage(pages[0]);
 
     expect(new Uint8Array(await new Response(first.body).arrayBuffer())).toEqual(png);
-    expect(f.requests.filter((r) => r.url.includes('/p/')).map((r) => r.url.at(-1))).toEqual(['Z', 'M', 'A']);
+    expect(f.requests.filter(protectedPage).map((r) => r.url.at(-1))).toEqual(['Z', 'M', 'A']);
     expect(f.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
     expect(
       f.requests
-        .filter((r) => r.url.includes('/p/'))
+        .filter(protectedPage)
         .every((r) => r.headers?.Origin === 'https://toonlivre.net' && r.headers?.Referer === chapter.url && r.redirect === 'error'),
     ).toBe(true);
   });
@@ -217,7 +220,7 @@ describe('current ToonLivre reader contract', () => {
     const images = await Promise.all([f.source.getImage(pages[1]!), f.source.getImage(pages[0]!)]);
 
     await Promise.all(images.map((image) => image.cancel()));
-    expect(f.requests.filter((r) => r.url.includes('/p/'))).toHaveLength(2);
+    expect(f.requests.filter(protectedPage)).toHaveLength(2);
     expect(f.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
   });
 
@@ -305,7 +308,7 @@ describe('current ToonLivre reader contract', () => {
     const f = fixture();
 
     f.override(async (request) =>
-      request.url.endsWith(`/p/${'Z'.repeat(43)}`)
+      request.url === `https://toonlivre.net/api/${'Z'.repeat(43)}`
         ? new Response(png.slice(), {
             headers: {
               'content-type': 'image/png',
@@ -322,7 +325,7 @@ describe('current ToonLivre reader contract', () => {
 
     expect(image.url).toBe(chapter.url);
     expect(new Uint8Array(await new Response(image.body).arrayBuffer())).toEqual(png);
-    expect(f.requests.filter((request) => request.url.includes('/p/'))).toHaveLength(1);
+    expect(f.requests.filter(protectedPage)).toHaveLength(1);
   });
 
   it('propagates cancellation during handle resolution without retrying access', async () => {
@@ -330,7 +333,7 @@ describe('current ToonLivre reader contract', () => {
     const pages = await f.source.getPageList(chapter);
 
     f.override((request) =>
-      request.url.includes('/p/')
+      protectedPage(request)
         ? new Promise((_resolve, reject) => {
             request.signal!.addEventListener('abort', () => reject(request.signal!.reason), {
               once: true,
@@ -342,7 +345,7 @@ describe('current ToonLivre reader contract', () => {
     const pending = f.source.getImage(pages[0]!, { signal: abort.signal });
     const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
 
-    await expect.poll(() => f.requests.some((request) => request.url.includes('/p/'))).toBe(true);
+    await expect.poll(() => f.requests.some(protectedPage)).toBe(true);
     abort.abort();
     await rejected;
     expect(f.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
@@ -398,7 +401,7 @@ describe('current ToonLivre reader contract', () => {
         });
         reserved =
           resourceObserver!({
-            url: `https://toonlivre.net/api/reader/p/${'Z'.repeat(43)}`,
+            url: `https://toonlivre.net/api/${'Z'.repeat(43)}`,
             resourceType: 'fetch',
           }) === true;
       },
@@ -451,7 +454,7 @@ describe('current ToonLivre reader contract', () => {
     const same = await source.getImage(resumed[0]!);
 
     await same.cancel();
-    expect(f.requests.filter((request) => request.url.includes('/p/'))).toHaveLength(1);
+    expect(f.requests.filter(protectedPage)).toHaveLength(1);
     expect(f.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
     expect(navigations).toBe(1);
   });

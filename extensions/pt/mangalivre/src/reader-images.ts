@@ -11,6 +11,7 @@ import {
   record,
   PROTECTED_EDGE,
   READER_API,
+  READER_PAGES,
   READER_SITE,
 } from './reader-data.js';
 import type { ReaderAuthorization, ReaderImage, ReaderScope } from './reader-data.js';
@@ -124,7 +125,7 @@ export class ReaderImages {
   }
 
   private async protectedPage(auth: ReaderAuthorization, number: number, token: string, options: OperationOptions): Promise<Resolution> {
-    const url = `${READER_API}/p/${protectedToken(token)}`;
+    const url = `${READER_PAGES}/${protectedToken(token)}`;
     const response = await this.request(auth, url, options);
     const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
 
