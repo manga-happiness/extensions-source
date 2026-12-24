@@ -32,6 +32,11 @@ The port follows `MangaOnline.kt` (versionId 3, WordPress site
   number is read from the name ("Capítulo 11,5" is `11.5`) when present.
 - Pages are the `img.chapter-image` sources of `/capitulo/<slug>/`; none is
   `INVALID_RESPONSE`. Images go through the SDK `fetchImage`.
+- Page images and covers are requested without a `Referer`. Since 2026-12-24
+  the site, now on `mangaonline.dog`, was seen to answer 403 to images whose
+  `Referer` is another site, its previous `mangaonline.love` included; it serves
+  them with its current domain or with none. Without one, an image address kept
+  from the previous domain also works after its redirect.
 
 Identities: the work ID is the `/manga/<slug>/` slug and the chapter ID the
 `/capitulo/<slug>/` slug; a chapter link in another form is

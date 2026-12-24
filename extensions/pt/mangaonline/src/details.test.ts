@@ -154,14 +154,16 @@ describe('Manga Online details, chapters, pages and images', () => {
     });
   });
 
-  it('streams binary images with the site referer and rejects markup served as an image', async () => {
+  it('streams binary images without a referer and rejects markup served as an image', async () => {
     const { source, requests } = fixture();
     const [page] = await source.getPageList(chapter);
     const image = await source.getImage(page!);
 
     expect(image.contentType).toBe('image/png');
     expect(new Uint8Array(await new Response(image.body).arrayBuffer())).toEqual(png);
-    expect(requests.at(-1)?.headers?.Referer).toBe('https://mangaonline.love/');
+    // The site refuses images asked from its previous domain, which its links and redirects may still name.
+    expect(requests.at(-1)).toMatchObject({ destination: 'image' });
+    expect(new Headers(requests.at(-1)!.headers).has('referer')).toBe(false);
 
     const challenged = fixture({
       image: new Response('<html><head><script>window._cf_chl_opt = {};</script></head></html>', {
@@ -171,5 +173,24 @@ describe('Manga Online details, chapters, pages and images', () => {
 
     await expect(challenged.source.getImage(page!)).rejects.toMatchObject({ code: 'CHALLENGE' });
     await expect(source.getImage({ ...page!, imageUrl: 'javascript:alert(1)' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
+  it('streams covers without a referer', async () => {
+    const { source, requests } = fixture();
+    const cover = await source.getCover({ ...manga, coverUrl: 'https://mangaonline.example/wp-content/uploads/fixture-one.jpg' });
+
+    expect(new Uint8Array(await new Response(cover.body).arrayBuffer())).toEqual(png);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ url: 'https://mangaonline.example/wp-content/uploads/fixture-one.jpg', destination: 'image' });
+    expect(new Headers(requests[0]!.headers).has('referer')).toBe(false);
+
+    await expect(source.getCover(manga)).rejects.toMatchObject({ code: 'COVER_NOT_FOUND' });
+    await expect(source.getCover({ ...manga, coverUrl: 'javascript:alert(1)' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(
+      fixture({ image: new Response('Forbidden', { status: 403 }) }).source.getCover({
+        ...manga,
+        coverUrl: 'https://mangaonline.example/wp-content/uploads/fixture-one.jpg',
+      }),
+    ).rejects.toMatchObject({ code: 'HTTP_ERROR', details: { status: 403 } });
   });
 });

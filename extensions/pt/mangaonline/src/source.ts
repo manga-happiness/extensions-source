@@ -3,7 +3,7 @@
 // ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript on the public SDK with its HTML helpers: slug IDs, UTC ISO dates from an
 // injected clock, the upstream rate limit outside `/wp-content/`, selective update flags, typed errors
-// and cancellable SDK images.
+// and cancellable SDK images, requested without a `Referer`.
 import {
   createDefaultContext,
   defineSource,
@@ -13,6 +13,7 @@ import {
   inspectChallenge,
   parseHtml,
   positivePage,
+  readImageResponse,
   resolveFilters,
   selectAll,
   selectFirst,
@@ -38,6 +39,11 @@ const LANGUAGE = 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7';
 /** Lists show resized covers; the file without the size suffix is the original. */
 const COVER_SIZE = /-\d+x\d+(?=\.\w+$)/;
 const CHAPTER_NUMBER = /cap[ií]tulo\s*(\d+(?:[.,]\d+)?)/i;
+/**
+ * Images carry no `Referer`: the site refuses (403) one that is not its current domain, its own previous domain
+ * included, and an address of a previous domain redirects with the `Referer` it was asked with.
+ */
+const IMAGE_HEADERS = { Accept: 'image/avif,image/webp,image/*', 'Accept-Language': LANGUAGE };
 const SAFE = /^[^/?#\s]+$/;
 const TEXT_NODE = 2;
 
@@ -304,10 +310,25 @@ export const createMangaOnlineSource =
         async getImage(page, options) {
           const url = pageImage(page);
 
-          return fetchImage(context, page, options, async () => ({
+          return fetchImage(context, page, options, async () => ({ url, headers: IMAGE_HEADERS }));
+        },
+        async getCover(manga, options) {
+          check(manga);
+
+          if (!manga.coverUrl) throw new SourceError('COVER_NOT_FOUND', 'Manga has no cover');
+          const url = httpUrl(manga.coverUrl, manga.url);
+
+          if (!url) throw new SourceError('INVALID_ARGUMENT', 'Manga Online cover URL is invalid');
+
+          const response = await context.http.request({
             url,
-            headers: { Referer: `${SITE}/`, Accept: 'image/avif,image/webp,image/*', 'Accept-Language': LANGUAGE },
-          }));
+            headers: IMAGE_HEADERS,
+            destination: 'image',
+            initiator: manga.url,
+            ...(options?.signal ? { signal: options.signal } : {}),
+          });
+
+          return readImageResponse(response, url);
         },
       };
     })(context);
