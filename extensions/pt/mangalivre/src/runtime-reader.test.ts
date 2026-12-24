@@ -60,9 +60,9 @@ class ReaderBrowser extends PlaywrightBrowserController {
 
 describe('ToonLivre source with the shared recovery runtime', () => {
   it.each([
-    { status: 403, message: 'Reader verification required' },
-    { status: 429, message: 'Interactive verification already in progress' },
-  ])('reuses the $status intervention result on resume without another access POST', async ({ status, message }) => {
+    { status: 403, body: { error: 'Reader verification required', requiresTurnstile: true } },
+    { status: 429, body: { error: 'Interactive verification already in progress' } },
+  ])('reuses the $status intervention result on resume without another access POST', async ({ status, body }) => {
     let now = 0;
     let posts = 0;
     const clock = {
@@ -95,7 +95,7 @@ describe('ToonLivre source with the shared recovery runtime', () => {
               Referer: chapter.url,
             });
 
-            return Response.json({ error: message }, { status });
+            return Response.json(body, { status });
           },
         },
       }),

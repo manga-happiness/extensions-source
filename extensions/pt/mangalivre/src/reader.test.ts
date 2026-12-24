@@ -68,7 +68,7 @@ function fixture(mode: 'success' | 'empty' | 'cancel' = 'success') {
       },
       http: {
         async request() {
-          return Response.json({ error: 'Reader verification required' }, { status: 403 });
+          return Response.json({ error: 'Reader verification required', requiresTurnstile: true }, { status: 403 });
         },
       },
       browser: {

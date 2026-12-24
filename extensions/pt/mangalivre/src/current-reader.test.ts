@@ -109,7 +109,7 @@ describe('current ToonLivre reader contract', () => {
     async (mode) => {
       const f = fixture();
 
-      f.setAccess({ error: 'Reader verification required' });
+      f.setAccess({ error: 'Reader verification required', requiresTurnstile: true });
       f.accessStatus(403);
       let listener: ((value: BrowserResponseObservation) => void) | undefined;
       let stopped = 0;
@@ -371,7 +371,7 @@ describe('current ToonLivre reader contract', () => {
   it('collects a complete canvas manifest, reserves handles for the SDK and resumes the same result without another POST', async () => {
     const f = fixture();
 
-    f.setAccess({ error: 'Reader verification required' });
+    f.setAccess({ error: 'Reader verification required', requiresTurnstile: true });
     f.accessStatus(403);
     let responseObserver: ((value: BrowserResponseObservation) => void) | undefined;
     let resourceObserver: Parameters<BrowserPage['observeResources']>[0] | undefined;
@@ -389,7 +389,7 @@ describe('current ToonLivre reader contract', () => {
           requestMethod: 'POST',
           requestJson: { mangaId: 'manga-one', chapterId: 'chapter-1', turnstileToken: null },
           status: 403,
-          json: { error: 'Reader verification required' },
+          json: { error: 'Reader verification required', requiresTurnstile: true },
         });
         responseObserver!({
           url: 'https://toonlivre.net/api/reader/chapter/access',

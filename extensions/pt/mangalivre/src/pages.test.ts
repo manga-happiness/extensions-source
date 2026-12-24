@@ -82,9 +82,9 @@ describe('ToonLivre direct reader access', () => {
     expect(requests.at(-1)?.headers?.['Accept-Language']).toBe('pt-BR,en-US;q=0.9,en;q=0.8');
   });
 
-  it('treats every JSON 403 and the specific 429 as reader verification, other errors as HTTP errors', async () => {
-    for (const error of ['Reader verification required', 'Turnstile verification failed', 'Interactive verification already in progress']) {
-      await expect(fixture(403, { error }).source.getPageList(chapter)).rejects.toMatchObject({
+  it('asks for reader verification only when the site requires it, other errors as HTTP errors', async () => {
+    for (const error of ['Reader verification required', 'Turnstile verification failed']) {
+      await expect(fixture(403, { error, requiresTurnstile: true }).source.getPageList(chapter)).rejects.toMatchObject({
         code: 'READER_VERIFICATION_REQUIRED',
       });
     }
@@ -92,6 +92,15 @@ describe('ToonLivre direct reader access', () => {
     await expect(fixture(429, { error: 'Interactive verification already in progress' }).source.getPageList(chapter)).rejects.toMatchObject(
       { code: 'READER_VERIFICATION_REQUIRED' },
     );
+
+    // A refusal a person cannot solve keeps the site's message instead of opening a verification.
+    for (const refusal of [{ error: 'Registered users only' }, { error: 'Registered users only', requiresTurnstile: false }]) {
+      await expect(fixture(403, refusal).source.getPageList(chapter)).rejects.toMatchObject({
+        code: 'HTTP_ERROR',
+        message: 'Registered users only',
+        details: { status: 403 },
+      });
+    }
 
     for (const [status, error] of [
       [404, 'Not Found'],

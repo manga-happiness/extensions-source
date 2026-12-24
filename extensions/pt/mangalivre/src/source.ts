@@ -4,6 +4,7 @@
 // Changes: standalone TypeScript/SDK, explicit opaque references, validated pages,
 // independent update flags, shared session/browser recovery and ISO UTC dates;
 // the reader access keeps the browser collector instead of a Turnstile token helper,
+// reader verification only when the site asks for it (5b8bd40827ccab3d241b9b44e65a56e4de433a87),
 // a fixed Portuguese Accept-Language and no deep-link lookup (`getMangaByUrl`).
 import {
   createDefaultContext,
@@ -342,9 +343,12 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
         }
 
         if (response.ok) return toPages(parseReaderAccess(result, reference, mangaId, chapterNumber, accessScope, context.clock.now()));
-        // Upstream treats every 403 of the access POST as a Turnstile check; the browser collector lets the
-        // site's own reader pass it and observes the authorized access response.
-        if (response.status === 403 || (response.status === 429 && result.error === 'Interactive verification already in progress')) {
+        // The site says when an access needs its Turnstile check, as upstream reads it; the browser collector lets
+        // the site's own reader pass it and observes the authorized access response. Any other refusal is an error.
+        if (
+          result.requiresTurnstile === true ||
+          (response.status === 429 && result.error === 'Interactive verification already in progress')
+        ) {
           return toPages(await collectReader(context, reference, mangaId, chapterNumber, scope(), options));
         }
 

@@ -15,10 +15,12 @@ canonical-title reader slug, opaque manga/chapter IDs and the direct access POST
 The access POST includes the source `Origin` and chapter `Referer`, matching the
 published reader (upstream `Fetch.XHR.from(chapterUrl)`). Without `Origin`, the
 observed server returned 404; with it, the expected 403 verification response
-was reached. Like upstream, every JSON 403 of the access POST means the reader
-must pass verification; the specific 429 `Interactive verification already in
-progress` uses the same shared reader intervention. Other statuses, and a 403
-that is not JSON, remain HTTP errors.
+was reached. A JSON refusal with `requiresTurnstile: true` means the reader must
+pass verification, as upstream reads it since
+`5b8bd40827ccab3d241b9b44e65a56e4de433a87`; the specific 429 `Interactive
+verification already in progress` uses the same shared reader intervention. Any
+other refusal, such as a chapter for registered users, is an HTTP error with the
+site's message, because a person passing the verification would not solve it.
 
 ## Update to `755aba3059995425eeab7353ea83990c944e5032`
 
