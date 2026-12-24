@@ -26,7 +26,7 @@ export function manifestFor(language: MangaFireLanguage): SourceManifest {
     id: language.id,
     name: 'MangaFire',
     language: language.language,
-    version: '1.2.0',
+    version: '1.2.1',
     manifestVersion: 1,
     // Automatic browser tasks, which read the site's current signing keys, exist from SDK 1.2.0.
     minimumSdk: '1.2.0',

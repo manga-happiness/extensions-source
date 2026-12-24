@@ -22,10 +22,11 @@ ratings (`content_ratings[]`), search with keyword, author/artist lookup through
 tag is searched as `authors[]` or `artists[]` by its type; an unknown name is an
 empty page, as upstream), every filter of `Filters.kt` (the tri-state genres
 become include and exclude multi-selects, a genre in both counts as included),
-details (posters large > medium > small, type, genres, demographics and themes as
-genres, status, alternative titles, description), chapter and volume lists of
+details (posters large > medium > small, type, genres, demographics, themes and
+formats as genres, status, alternative titles, description), chapter and volume lists of
 200 per page in the source language fetched in full (`with_total`), the volume
-display preference (falling back to chapters when the language has no volume),
+display preference (falling back to chapters when the language has no volume; a
+volume's `poster_url` is its `thumbnailUrl`),
 duplicate merging with the official preference (a chapter is official when its
 `type` is exactly `official`), and chapter or volume pages. Chapters follow
 `Dto.kt`: the number is always the site's `number`, the name is `Ch. {number}`
@@ -61,8 +62,8 @@ descending choice sends `order[rank]=asc`, rank 1 first).
 
 VRF: `VrfSigner.kt` is ported with the platform Web Crypto (`src/vrf.ts`, no
 Node built-ins): every `/api/` URL gets `vrf=utl.{period}.{mac}`, where the
-period is the number of 10-minute periods since the epoch in base 36 (from the
-injected clock, signed again for each attempt) and the MAC the first 16 URL-safe
+period is the number of 10-minute periods since the epoch in base 36 (in the site's
+time, signed again for each attempt) and the MAC the first 16 URL-safe
 base64 characters of HMAC-SHA256 over `{period}\n{path}?{query}`, the path and
 query exactly as sent (OkHttp's `addQueryParameter` encoding, in insertion
 order). A response marked `x-enc: 1` is a 12-byte IV followed by AES-GCM over
@@ -71,6 +72,18 @@ raw deflate; the source decrypts it with Web Crypto and inflates it with
 32 MiB inflated, and fails with `UNSUPPORTED_CAPABILITY` when the platform lacks
 either. Other responses pass unchanged, as upstream. Tests compare the signature
 with a Node `crypto` transcription and decrypt bodies encrypted the same way.
+
+Site time: the site refuses requests signed with a time more than one period off its
+own. As upstream, the `Date` of the home page read for the keys corrects the host's
+clock (`src/site-clock.ts`). The offset is kept against the injected clock, so the
+`Date` of every 403 corrects it again, in case the host's clock changed meanwhile; the
+refused request itself is not repeated for that. Without a usable `Date` the clock
+stays as it is.
+
+Formats as genres, volume covers and the site time follow the later upstream
+`a8f1fea0d8e43c73ad87c4cd2bb986a464fd162c` (version code 45). Its other new details
+(followers, reading mode, original language, the upcoming status, the volume of a
+chapter) have no SDK field and are not mapped.
 
 Site keys: the site changes its signing and response keys with each rebuild (at
 least daily) and answers `403 {"code":"key_retired"}` to requests signed with old

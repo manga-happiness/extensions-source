@@ -6,6 +6,7 @@
 // of posting it to a bridge; the keys are checked before use and every failure is a typed error.
 import { SourceError } from '@manga-happiness/extractor-sdk';
 import type { BrowserCapability, HttpTransport, OperationOptions } from '@manga-happiness/extractor-sdk';
+import type { SiteClock } from './site-clock.js';
 import type { SiteKeys } from './vrf.js';
 
 /** Upstream `SCRIPT_REGEX`: the site's script module that signs API requests. */
@@ -53,12 +54,13 @@ function siteKeys(value: unknown): SiteKeys {
 
 /**
  * The keys the site signs with now: the address of its signing module comes from the home page, and an
- * automatic browser task runs that module with `SubtleCrypto.importKey` hooked.
+ * automatic browser task runs that module with `SubtleCrypto.importKey` hooked. The home page also sets [clock].
  */
 export async function readSiteKeys(
   http: HttpTransport,
   browser: BrowserCapability & Required<Pick<BrowserCapability, 'run'>>,
   site: string,
+  clock: SiteClock,
   options: OperationOptions,
 ): Promise<SiteKeys> {
   const home = await http.request({
@@ -73,6 +75,7 @@ export async function readSiteKeys(
     throw new SourceError('HTTP_ERROR', 'MangaFire home page failed', { url: `${site}/`, status: home.status });
   }
 
+  clock.synchronize(home);
   const script = SCRIPT.exec(await home.text())?.[0];
 
   if (!script) throw new SourceError('INVALID_RESPONSE', 'MangaFire home page names no signing script', { url: `${site}/` });

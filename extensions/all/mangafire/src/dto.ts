@@ -5,7 +5,8 @@
 // metadata, ISO UTC dates, a plain-text description instead of `MarkdownDescription` (rating and year,
 // synopsis paragraphs read with the SDK HTML helpers, site links) and alternative titles as
 // `alternateTitles`; malformed optional extras are ignored instead of failing the details. The SDK has no
-// content rating or tracker fields, so those are not mapped.
+// content rating or tracker fields, so those are not mapped. Formats as genres and volume covers as chapter
+// thumbnails (without the aspect ratio, which the SDK does not carry) follow a8f1fea0d8e43c73ad87c4cd2bb986a464fd162c.
 import { htmlText, parseHtml, selectAll, sourceIdText, SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, Manga } from '@manga-happiness/extractor-sdk';
 
@@ -53,6 +54,7 @@ export interface MangaDetailsDto extends MangaDto {
   genres?: EntityDto[] | null;
   themes?: EntityDto[] | null;
   demographics?: EntityDto[] | null;
+  formats?: EntityDto[] | null;
   year?: unknown;
   /** `{ average, count }`. */
   rating?: unknown;
@@ -65,6 +67,7 @@ export interface VolumeDto {
   id: string;
   number: number;
   name?: string | null;
+  poster_url?: string | null;
 }
 
 export interface ChapterDto {
@@ -211,6 +214,7 @@ export function toMangaDetails(dto: MangaDetailsDto, sourceId: string, site: str
     ...names(dto.genres),
     ...names(dto.demographics),
     ...names(dto.themes),
+    ...names(dto.formats),
   ];
   const description = detailsDescription(dto);
   const alternates = alternateTitles(dto.alt_titles);
@@ -226,7 +230,7 @@ export function toMangaDetails(dto: MangaDetailsDto, sourceId: string, site: str
   };
 }
 
-/** `VolumeDto.toSChapter`: `Vol. {number}` with the name after it; the reader page is `{work}/volume/{id}`. */
+/** `VolumeDto.toSChapter`: `Vol. {number}` with the name after it and its cover as thumbnail; the reader page is `{work}/volume/{id}`. */
 export function toVolumeChapter(dto: VolumeDto, manga: Manga, mangaUrl: string): Chapter {
   const volumeId = apiId(dto.id, 'volume id');
   const number = chapterNumberText(finite(dto.number, 'volume number'));
@@ -238,6 +242,7 @@ export function toVolumeChapter(dto: VolumeDto, manga: Manga, mangaUrl: string):
     name: `Vol. ${number}${dto.name?.trim() ? ` - ${dto.name}` : ''}`,
     number,
     url: `${mangaUrl}/volume/${volumeId}`,
+    ...(typeof dto.poster_url === 'string' && dto.poster_url.trim() ? { thumbnailUrl: dto.poster_url.trim() } : {}),
     metadata: { kind: 'volume', volumeId, api: REFERENCE_API },
   };
 }

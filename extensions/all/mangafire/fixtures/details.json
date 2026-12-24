@@ -17,6 +17,7 @@
     "genres": [{ "id": 1, "name": "Action" }],
     "demographics": [{ "id": 268920, "name": "Seinen" }],
     "themes": [{ "id": 268963, "name": "Time Travel" }],
+    "formats": [{ "id": 268980, "name": "Long Strip" }],
     "year": 2021,
     "rating": { "average": 8.125, "count": 1234 },
     "alt_titles": [" Synthetic Alias ", "Second Alias", "", "Synthetic Alias"],

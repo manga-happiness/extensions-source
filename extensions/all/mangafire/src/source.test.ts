@@ -347,7 +347,7 @@ describe('MangaFire details, chapters and pages', () => {
       authors: ['Author One'],
       artists: ['Artist One', 'Artist Two'],
       alternateTitles: ['Synthetic Alias', 'Second Alias'],
-      genres: ['Manhwa', 'Action', 'Seinen', 'Time Travel'],
+      genres: ['Manhwa', 'Action', 'Seinen', 'Time Travel', 'Long Strip'],
       description: [
         'Rating: 8.13/10 (1234 votes)\nYear: 2021',
         'First & synthetic paragraph.\n\nSecond line.',
@@ -453,6 +453,7 @@ describe('MangaFire details, chapters and pages', () => {
         name: 'Vol. 2 - Second synthetic volume',
         number: '2',
         url: `${SITE}/title/abc12-synthetic-title/volume/v501`,
+        thumbnailUrl: 'https://static.mangafire.test/v501.jpg',
         metadata: { kind: 'volume', volumeId: 'v501', api: 'v2' },
       },
       expect.objectContaining({ id: 'volume-v502', name: 'Vol. 1', number: '1' }),

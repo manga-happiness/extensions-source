@@ -8,6 +8,7 @@
 // the site host only, image hosts unthrottled), preferences as SDK definitions (content rating as one switch
 // per rating), no automatic captcha solving, and the site keys read by an automatic browser task (once per instance
 // and again once per retired key) instead of a WebView, keeping the pinned keys on hosts without browser tasks.
+// Requests are signed with the site's time, as upstream a8f1fea0d8e43c73ad87c4cd2bb986a464fd162c.
 import {
   createDefaultContext,
   defineSource,
@@ -48,6 +49,7 @@ import {
 import type { ChapterDto, MangaDetailsDto, MangaDto, PagesResponse, TagDto, VolumeDto } from './dto.js';
 import { CONTENT_RATINGS, filterDefinitions, filterParams } from './filters.js';
 import { mangaFireIdentity } from './identity.js';
+import { SiteClock } from './site-clock.js';
 import { readSiteKeys } from './site-keys.js';
 import { decryptedResponse, isKeyRetired, PINNED_KEYS, signedApiUrl } from './vrf.js';
 import type { SiteKeys } from './vrf.js';
@@ -131,6 +133,7 @@ export const createMangaFireSource =
 
       // Upstream reads the site's keys with a WebView; without automatic browser tasks the pinned keys stay.
       const browser = context.browser?.run ? (context.browser as BrowserCapability & Required<Pick<BrowserCapability, 'run'>>) : undefined;
+      const siteClock = new SiteClock(context.clock);
       let keys: SiteKeys | undefined;
       let reading: Promise<SiteKeys> | undefined;
       /**
@@ -141,7 +144,7 @@ export const createMangaFireSource =
         if (!browser) return Promise.resolve(PINNED_KEYS);
         if (keys && keys !== retired) return Promise.resolve(keys);
 
-        reading ??= readSiteKeys(context.http, browser, SITE, options)
+        reading ??= readSiteKeys(context.http, browser, SITE, siteClock, options)
           .then((read) => (keys = read))
           .finally(() => {
             reading = undefined;
@@ -153,12 +156,18 @@ export const createMangaFireSource =
       const api = async <T>(path: string, params: Params, options: OperationOptions, pageUrl: string): Promise<T> => {
         let used = await currentKeys(options);
         // Signed again for each attempt: the signature names the current 10-minute period.
-        const send = async () =>
-          context.http.request({
-            url: await signedApiUrl(SITE, path, params, context.clock.now(), used),
+        const send = async () => {
+          const answer = await context.http.request({
+            url: await signedApiUrl(SITE, path, params, siteClock.now(), used),
             headers: API_HEADERS,
             ...(options.signal ? { signal: options.signal } : {}),
           });
+
+          // The refusal may be about the time, so the next signature follows the site's.
+          if (answer.status === 403) siteClock.synchronize(answer);
+
+          return answer;
+        };
         const failure = (status: number) =>
           new SourceError('HTTP_ERROR', 'MangaFire API request failed', { url: `${SITE}${path}`, status });
         /**
