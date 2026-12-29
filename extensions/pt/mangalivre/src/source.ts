@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi MangaLivre.kt, Dto.kt and Filters.kt at
-// 755aba3059995425eeab7353ea83990c944e5032; Keiyoushi/Tachiyomi contributors.
+// 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript/SDK, explicit opaque references, validated pages,
 // independent update flags, shared session/browser recovery and ISO UTC dates;
 // the reader access keeps the browser collector instead of a Turnstile token helper,
@@ -45,6 +45,7 @@ const FILTER_DATA_TTL_MS = 300_000;
 interface ChapterDto {
   id: string;
   number: string;
+  label?: string | null;
   timestamp: number;
 }
 
@@ -190,7 +191,7 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
         sourceId: manifest.id,
         id,
         mangaId,
-        name: `Capítulo ${number}`,
+        name: ['Capítulo', number, dto.label?.trim()].filter(Boolean).join(' '),
         number,
         uploadedAt: new Date(dto.timestamp).toISOString(),
         url: `${SITE}/${slug(parent.title)}/${encodeURIComponent(number)}`,

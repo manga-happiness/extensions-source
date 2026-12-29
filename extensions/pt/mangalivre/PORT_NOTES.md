@@ -1,8 +1,9 @@
 # ToonLivre port notes
 
 Reference: Keiyoushi `src/pt/mangalivre`, configured as ToonLivre, at
-`755aba3059995425eeab7353ea83990c944e5032`, under Apache-2.0 (first ported at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`). Upstream source ID
+`8ca05b73ada878e8619bd9ed342171bffda107f4`, under Apache-2.0 (first ported at
+`ef952a64df831c33c29c276d9c283b4cd7633ce1`, then moved to
+`755aba3059995425eeab7353ea83990c944e5032`). Upstream source ID
 `2834885536325274328` remains text and is unchanged. The reader collector and
 page validation keep code adapted from the earlier revision's Android
 Activity/WebView, on the shared TypeScript SDK browser capability, with
@@ -70,6 +71,20 @@ reader WebView with Cloudflare Turnstile and added filters. Mapped as follows:
   what a Brazilian Portuguese device sends.
 - Upstream now uses the access page list as it comes; the port keeps its
   CDN/chapter validation and ordering of the earlier revision.
+
+## Update to `8ca05b73ada878e8619bd9ed342171bffda107f4`
+
+- A chapter with a `label` carries it after its number in the name, as upstream.
+- Upstream moved the reader to an interceptor that downloads the whole chapter to a
+  disk cache, reads page handles from `/api/<token>` and asks for a check only on
+  `requiresTurnstile`. The port already follows those site rules (below) and
+  streams each image on demand, so there is no cache to port; `startPage`, which
+  upstream uses to resume that download, is not sent.
+- Upstream marks the extension as mixed content (`ContentWarning.MIXED`) and reads
+  `adultOnly` per work, because the site now also has adult works. The SDK has no
+  per-work rating, so the manifest marks the whole source with `nsfw: true`.
+- The view count, rating and year fields have no SDK counterpart; the rating and
+  the year stay in the description.
 
 The legacy reader collector observes resources and DOM image URLs. It accepts direct CDN
 URLs or the known edgecompute proxy, requires HTTPS and the exact manga/chapter

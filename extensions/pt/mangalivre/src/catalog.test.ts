@@ -181,6 +181,7 @@ describe('ToonLivre discovery, preferences and references', () => {
         chapterNumber: '12.5',
       },
     });
+    expect(result.chapters!.map((value) => value.name)).toEqual(['Capítulo 12.5', 'Capítulo 12 Extra']);
     expect(new URL(requests[1]!.url).pathname).toBe('/api/manga-by-slug/9007199254740993');
     const count = requests.length;
 

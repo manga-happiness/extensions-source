@@ -7,7 +7,7 @@ replace the terms of the adapted upstream code below.
 ## Keiyoushi extensions-source
 
 - Upstream: https://github.com/keiyoushi/extensions-source
-- Reference: `755aba3059995425eeab7353ea83990c944e5032`; the reader collector and
+- Reference: `8ca05b73ada878e8619bd9ed342171bffda107f4`; the reader collector and
   page validation keep code adapted from `ef952a64df831c33c29c276d9c283b4cd7633ce1`
   (`ReaderVerificationActivity.java` and the page filtering of `MangaLivre.kt`,
   both removed upstream since).
