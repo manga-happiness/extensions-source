@@ -7,7 +7,7 @@ export const packageCheck = () => ({
   query: 'fixture',
   id: 'fixture-work-one',
   respond: (url) => {
-    if (url.hostname !== 'mangaonline.love') throw new Error('Unexpected controlled request: ' + url.href);
+    if (url.hostname !== 'mangabr.blog') throw new Error('Unexpected controlled request: ' + url.href);
 
     return new Response(list, { headers: { 'content-type': 'text/html; charset=UTF-8' } });
   },

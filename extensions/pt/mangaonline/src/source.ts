@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/pt/mangaonline (MangaOnline.kt),
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript on the public SDK with its HTML helpers: slug IDs, UTC ISO dates from an
 // injected clock, the upstream rate limit outside `/wp-content/`, selective update flags, typed errors
 // and cancellable SDK images, requested without a `Referer`.
@@ -36,7 +36,7 @@ import { chapterDate } from './dates.js';
 import { chapterSlug, chapterUrl, mangaOnlineIdentity, mangaUrl, SITE, workSlug } from './identity.js';
 
 const LANGUAGE = 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7';
-/** Lists show resized covers; the file without the size suffix is the original. */
+/** The site shows resized covers; the file without the size suffix is the original. */
 const COVER_SIZE = /-\d+x\d+(?=\.\w+$)/;
 const CHAPTER_NUMBER = /cap[ií]tulo\s*(\d+(?:[.,]\d+)?)/i;
 /**
@@ -102,10 +102,12 @@ function status(value: string | undefined): NonNullable<Manga['status']> {
 }
 
 /** Lists are at /<segments>/, then /<segments>/page/<n>/. */
-function listUrl(page: number, segments: string[], query: Record<string, string>): string {
+function listUrl(page: number, segments: string[], query: Record<string, string> = {}): string {
   const path = [...segments, ...(page > 1 ? ['page', String(page)] : [])].map(encodeURIComponent).join('/');
 
-  return `${SITE}/${path ? `${path}/` : ''}?${new URLSearchParams(query)}`;
+  const search = new URLSearchParams(query).toString();
+
+  return `${SITE}/${path ? `${path}/` : ''}${search ? `?${search}` : ''}`;
 }
 
 export const createMangaOnlineSource =
@@ -152,7 +154,7 @@ export const createMangaOnlineSource =
       });
       const listing = async (url: string, options?: OperationOptions, page = 1): Promise<MangasPage> => {
         const root = await fetchHtml(url, options);
-        const items = selectAll(root, 'article.home-manga-card, .manga-card').map((card) => {
+        const items = selectAll(root, '.manga-card-modern, .manga-card').map((card) => {
           const href = selectAll(card, 'a')
             .map((link) => htmlAttribute(link, 'href'))
             .find((value) => value?.includes('/manga/'));
@@ -167,10 +169,8 @@ export const createMangaOnlineSource =
         });
         const next = selectAll(root, 'a.page-numbers').some((link) => hasClass(link, 'next'));
 
-        return { items, page, hasNextPage: next };
+        return { items, page, hasNextPage: items.length > 0 && next };
       };
-      const catalog = (page: number, order: string, options?: OperationOptions) =>
-        listing(listUrl(positivePage(page), ['manga'], { ordem: order }), options, page);
       const mangaSlug = (manga: Manga) => {
         if (!SAFE.test(manga.id) || (manga.metadata.slug !== undefined && manga.metadata.slug !== manga.id)) {
           throw new SourceError('INVALID_ARGUMENT', 'Manga Online work identity does not match its opaque reference');
@@ -181,7 +181,8 @@ export const createMangaOnlineSource =
       const chapterIdentity = (value: Chapter | Page) => {
         const id = 'chapterId' in value ? value.chapterId : value.id;
 
-        if (!value.url.startsWith(`${SITE}/`) || chapterSlug(value.url) !== id) {
+        // References stored while the site was on an earlier domain keep that address.
+        if (!/^https?:/.test(value.url) || chapterSlug(value.url) !== id) {
           throw new SourceError('INVALID_ARGUMENT', 'Manga Online chapter URL does not match the chapter identity');
         }
 
@@ -199,8 +200,8 @@ export const createMangaOnlineSource =
 
       return {
         upstreamIdentity: mangaOnlineIdentity(),
-        getPopularManga: (page, options) => catalog(page, 'popular', options),
-        getLatestUpdates: (page, options) => catalog(page, 'recentes', options),
+        // The site lists its works by latest chapter, whatever order is asked for; upstream dropped its latest list.
+        getPopularManga: (page, options) => listing(listUrl(positivePage(page), ['manga']), options, page),
         async getSearchManga(input, options) {
           const page = positivePage(input.page);
 
@@ -225,7 +226,7 @@ export const createMangaOnlineSource =
           let manga = input.manga;
 
           if (input.fetchDetails) {
-            const cover = httpUrl(htmlAttribute(selectFirst(root, 'img.manga-cover-image'), 'src'), url);
+            const cover = httpUrl(htmlAttribute(selectFirst(root, 'img.manga-cover-image'), 'src'), url)?.replace(COVER_SIZE, '');
             const description = synopsis(selectFirst(root, '.synopsis-content'));
             // The imported series also carry numeric terms among their genres.
             const genres = selectAll(root, '.manga-tag')
@@ -244,14 +245,6 @@ export const createMangaOnlineSource =
           }
 
           if (!input.fetchChapters) return { manga };
-          const days = new Map<string, string>();
-
-          for (const item of selectAll(root, 'article.chapter-grid-item')) {
-            const href = httpUrl(htmlAttribute(selectFirst(item, 'a'), 'href'), url);
-
-            if (href && !days.has(sitePath(href))) days.set(sitePath(href), htmlText(selectFirst(item, 'time.chapter-grid-date')));
-          }
-
           const now = context.clock.now();
           const chapters = selectAll(root, '.chapters-list li.chapter-item').map((item): Chapter => {
             const link = selectFirst(item, 'a.chapter-link');
@@ -262,12 +255,11 @@ export const createMangaOnlineSource =
               throw new SourceError('INVALID_RESPONSE', 'Manga Online chapter link changed', { url });
             }
 
-            const name = htmlText(link) || id;
+            const name = htmlText(selectFirst(item, '.chapter-number')) || htmlText(link) || id;
             const number = CHAPTER_NUMBER.exec(name)?.[1]
               ?.replace(',', '.')
               .replace(/^0+(?=\d)/, '');
-            const dateDay = selectFirst(item, '.chapter-date');
-            const uploadedAt = chapterDate(dateDay ? htmlText(dateDay) : undefined, days.get(sitePath(href)), now);
+            const uploadedAt = chapterDate(htmlText(selectFirst(item, '.chapter-date')), now);
 
             return {
               sourceId: manifest.id,

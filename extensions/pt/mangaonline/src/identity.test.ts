@@ -35,7 +35,8 @@ describe('Manga Online upstream identity', () => {
           url: '/manga/fixture-work-one/',
           chapters: [
             { url: '/capitulo/fixture-work-one-capitulo-12/', number: '12' },
-            { url: 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-11/' },
+            { url: 'https://mangabr.blog/capitulo/fixture-work-one-capitulo-11/' },
+            { url: 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-10/' },
           ],
         },
       ],
@@ -43,10 +44,11 @@ describe('Manga Online upstream identity', () => {
 
     expect(works[0]).toEqual({
       key: 'w1',
-      manga: { id: 'fixture-work-one', url: 'https://mangaonline.love/manga/fixture-work-one/', metadata: { slug: 'fixture-work-one' } },
+      manga: { id: 'fixture-work-one', url: 'https://mangabr.blog/manga/fixture-work-one/', metadata: { slug: 'fixture-work-one' } },
       chapters: [
         { url: '/capitulo/fixture-work-one-capitulo-12/', chapter: { id: 'fixture-work-one-capitulo-12' } },
-        { url: 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-11/', chapter: { id: 'fixture-work-one-capitulo-11' } },
+        { url: 'https://mangabr.blog/capitulo/fixture-work-one-capitulo-11/', chapter: { id: 'fixture-work-one-capitulo-11' } },
+        { url: 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-10/', chapter: { id: 'fixture-work-one-capitulo-10' } },
       ],
     });
   });
@@ -82,7 +84,7 @@ describe('Manga Online upstream identity', () => {
         key: 'erk',
         manga: {
           id: 'eternally-regressing-knight',
-          url: 'https://mangaonline.love/manga/eternally-regressing-knight/',
+          url: 'https://mangabr.blog/manga/eternally-regressing-knight/',
           metadata: { slug: 'eternally-regressing-knight' },
           title: 'Eternally Regressing Knight',
         },
@@ -95,7 +97,7 @@ describe('Manga Online upstream identity', () => {
         key: 'orv',
         manga: {
           id: 'omniscient-readers-viewpoint',
-          url: 'https://mangaonline.love/manga/omniscient-readers-viewpoint/',
+          url: 'https://mangabr.blog/manga/omniscient-readers-viewpoint/',
           metadata: { slug: 'omniscient-readers-viewpoint' },
         },
         chapters: [

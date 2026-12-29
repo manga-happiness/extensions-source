@@ -22,7 +22,7 @@ function fixture(options: { list?: string; status?: number } = {}) {
         async request(input) {
           requests.push(input);
 
-          if (new URL(input.url).hostname !== 'mangaonline.love') throw new Error(`Unexpected controlled request: ${input.url}`);
+          if (new URL(input.url).hostname !== 'mangabr.blog') throw new Error(`Unexpected controlled request: ${input.url}`);
 
           return html(options.list ?? list, options.status);
         },
@@ -38,51 +38,58 @@ describe('Manga Online catalog', () => {
     const { source, requests } = fixture();
     const result = await source.getPopularManga(1);
 
-    expect(requests[0]!.url).toBe('https://mangaonline.love/manga/?ordem=popular');
+    expect(requests[0]!.url).toBe('https://mangabr.blog/manga/');
     expect(result.hasNextPage).toBe(true);
     expect(result.items).toEqual([
       {
         sourceId: 'pt.mangaonline',
         id: 'fixture-work-one',
         title: 'Fixture Work One',
-        url: 'https://mangaonline.love/manga/fixture-work-one/',
+        url: 'https://mangabr.blog/manga/fixture-work-one/',
         metadata: { slug: 'fixture-work-one' },
-        coverUrl: 'https://mangaonline.love/wp-content/uploads/fixture-one.jpg',
+        coverUrl: 'https://mangabr.blog/wp-content/uploads/fixture-one.jpg',
       },
       {
         sourceId: 'pt.mangaonline',
         id: 'fixture-work-two',
         title: 'Fixture Work & Two',
-        url: 'https://mangaonline.love/manga/fixture-work-two/',
+        url: 'https://mangabr.blog/manga/fixture-work-two/',
         metadata: { slug: 'fixture-work-two' },
-        coverUrl: 'https://mangaonline.love/wp-content/uploads/fixture-two.webp',
+        coverUrl: 'https://mangabr.blog/wp-content/uploads/fixture-two.webp',
       },
     ]);
   });
 
   it('reads work links on the domain the site redirected to, as upstream setUrlWithoutDomain', async () => {
-    const { source, requests } = fixture({ list: list.replaceAll('https://mangaonline.love/', 'https://mangaonline.example/') });
+    const { source, requests } = fixture({ list: list.replaceAll('https://mangabr.blog/', 'https://mangaonline.example/') });
     const result = await source.getSearchManga({ page: 1, query: 'Fixture' });
 
-    expect(requests[0]!.url).toBe('https://mangaonline.love/?s=Fixture');
+    expect(requests[0]!.url).toBe('https://mangabr.blog/?s=Fixture');
     expect(result.items.map((item) => [item.id, item.url])).toEqual([
-      ['fixture-work-one', 'https://mangaonline.love/manga/fixture-work-one/'],
-      ['fixture-work-two', 'https://mangaonline.love/manga/fixture-work-two/'],
+      ['fixture-work-one', 'https://mangabr.blog/manga/fixture-work-one/'],
+      ['fixture-work-two', 'https://mangabr.blog/manga/fixture-work-two/'],
     ]);
   });
 
-  it('pages latest updates and search through the WordPress paths', async () => {
+  it('pages the catalog and search through the WordPress paths', async () => {
     const { source, requests } = fixture({ list: list.replace(/<a class="next page-numbers"[^>]*>[^<]*<\/a>/, '') });
 
-    expect((await source.getLatestUpdates(3)).hasNextPage).toBe(false);
+    expect((await source.getPopularManga(3)).hasNextPage).toBe(false);
     await source.getSearchManga({ page: 1, query: '  Ação & luta ' });
     await source.getSearchManga({ page: 2, query: 'x' });
     expect(requests.map((request) => request.url)).toEqual([
-      'https://mangaonline.love/manga/page/3/?ordem=recentes',
-      'https://mangaonline.love/?s=A%C3%A7%C3%A3o+%26+luta',
-      'https://mangaonline.love/page/2/?s=x',
+      'https://mangabr.blog/manga/page/3/',
+      'https://mangabr.blog/?s=A%C3%A7%C3%A3o+%26+luta',
+      'https://mangabr.blog/page/2/?s=x',
     ]);
-    expect(requests[0]!.headers?.Referer).toBe('https://mangaonline.love/');
+    expect(requests[0]!.headers?.Referer).toBe('https://mangabr.blog/');
+  });
+
+  it('has no latest list, which the site no longer orders apart, and ends at an empty page', async () => {
+    const empty = fixture({ list: '<nav><a class="next page-numbers" href="/manga/page/99/">Próxima</a></nav>' });
+
+    expect(await empty.source.getPopularManga(98)).toEqual({ items: [], page: 98, hasNextPage: false });
+    await expect(empty.source.getLatestUpdates(1)).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
   });
 
   it('keeps the upstream limit of three page requests per second', async () => {
@@ -98,7 +105,7 @@ describe('Manga Online catalog', () => {
       code: 'INVALID_FILTER',
     });
     await expect(
-      fixture({ list: '<article class="home-manga-card"><h3>Sem link</h3></article>' }).source.getPopularManga(1),
+      fixture({ list: '<article class="manga-card-modern"><h3>Sem link</h3></article>' }).source.getPopularManga(1),
     ).rejects.toMatchObject({
       code: 'INVALID_RESPONSE',
     });

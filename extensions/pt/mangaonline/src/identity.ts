@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi extensions-source, src/pt/mangaonline/.../MangaOnline.kt at
-// ef952a64df831c33c29c276d9c283b4cd7633ce1 (versionId 3) and at the earlier revisions 117034e316 and
+// 8ca05b73ada878e8619bd9ed342171bffda107f4 (versionId 3) and at the earlier revisions 117034e316 and
 // 4027be0653 (versionId 1); Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between upstream URLs and the port's textual references.
 import type { LocalChapterMatch, UpstreamIdentity } from '@manga-happiness/extractor-sdk';
 
-export const SITE = 'https://mangaonline.love';
+export const SITE = 'https://mangabr.blog';
 
-/** The current (versionId 3) WordPress site. */
-const CURRENT = '(?:https?://(?:www\\.)?mangaonline\\.love)?';
+/** The WordPress site of versionId 3, on its current domain and on the ones it left, with the same paths. */
+const CURRENT = '(?:https?://(?:www\\.)?(?:mangabr\\.blog|mangaonline\\.(?:love|dog)))?';
 /**
  * Every site whose work paths are `/manga/<slug>/`: versionId 3 and the two sites of versionId 1, the 2024
  * `mangaonline.biz` and the Madara `mangaonline.app`, `mangasonline.blog`, `mangaonline.red` and `mangaonline.blue`.
  * `mangaonline.green` (versionId 2) is left out: its URL layout is not in the upstream code.
  */
-const KNOWN = '(?:https?://(?:www\\.)?(?:mangaonline\\.(?:love|biz|app|red|blue)|mangasonline\\.blog))?';
+const KNOWN = '(?:https?://(?:www\\.)?(?:mangabr\\.blog|mangaonline\\.(?:love|dog|biz|app|red|blue)|mangasonline\\.blog))?';
 const segment = '([^/?#\\s]+)';
 const work = new RegExp(`^${KNOWN}/manga/${segment}/?$`);
 /** Current chapter path, `/capitulo/<slug>/`. */

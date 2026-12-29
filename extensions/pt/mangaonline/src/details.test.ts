@@ -10,7 +10,7 @@ const manga: Manga = {
   sourceId: 'pt.mangaonline',
   id: 'fixture-work-one',
   title: 'Listing title',
-  url: 'https://mangaonline.love/manga/fixture-work-one/',
+  url: 'https://mangabr.blog/manga/fixture-work-one/',
   metadata: { slug: 'fixture-work-one' },
 };
 const chapter: Chapter = {
@@ -19,9 +19,9 @@ const chapter: Chapter = {
   mangaId: 'fixture-work-one',
   name: 'Capítulo 12',
   number: '12',
-  url: 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-12/',
+  url: 'https://mangabr.blog/capitulo/fixture-work-one-capitulo-12/',
   metadata: {},
-  uploadedAt: '2026-10-26T03:00:00.000Z',
+  uploadedAt: '2026-11-20T12:00:00.000Z',
 };
 const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVZkAAAAASUVORK5CYII='), (value) =>
   value.charCodeAt(0),
@@ -70,49 +70,63 @@ describe('Manga Online details, chapters, pages and images', () => {
       sourceId: 'pt.mangaonline',
       id: 'fixture-work-one',
       title: 'Fixture Work One',
-      url: 'https://mangaonline.love/manga/fixture-work-one/',
+      url: 'https://mangabr.blog/manga/fixture-work-one/',
       metadata: { slug: 'fixture-work-one' },
-      coverUrl: 'https://mangaonline.love/wp-content/uploads/fixture-one.jpg',
+      coverUrl: 'https://mangabr.blog/wp-content/uploads/fixture-one.jpg',
       description: 'Primeiro parágrafo.\n\nSegundo & último.',
       genres: ['Ação', 'Fantasia'],
       status: 'ongoing',
     });
-    expect(requests.map((request) => request.url)).toEqual(['https://mangaonline.love/manga/fixture-work-one/']);
+    expect(requests.map((request) => request.url)).toEqual(['https://mangabr.blog/manga/fixture-work-one/']);
   });
 
-  it('lists chapters in page order with slug IDs, numbers and dates from the relative list and the grid', async () => {
+  it('lists chapters in page order with slug IDs, numbers and relative dates', async () => {
     const { source } = fixture();
     const result = await source.getMangaUpdate({ manga, fetchDetails: false, fetchChapters: true });
 
     expect(result.manga).toBe(manga);
     expect(result.chapters?.map((value) => [value.id, value.name, value.number, value.uploadedAt])).toEqual([
-      ['fixture-work-one-capitulo-12', 'Capítulo 12', '12', '2026-10-26T03:00:00.000Z'],
-      ['fixture-work-one-capitulo-11-5', 'Capítulo 11,5', '11.5', '2025-12-02T03:00:00.000Z'],
+      ['fixture-work-one-capitulo-12', 'Capítulo 12', '12', '2026-11-20T12:00:00.000Z'],
+      ['fixture-work-one-capitulo-11-5', 'Capítulo 11,5', '11.5', '2025-12-04T12:00:00.000Z'],
       ['fixture-work-one-extra', 'Extra', undefined, undefined],
     ]);
     expect(result.chapters![0]).toEqual(chapter);
     expect(parseChapter(serializeChapter(chapter))).toEqual(chapter);
   });
 
-  it('reads chapter links on the domain the site redirected to, matching grid dates by path', async () => {
-    const { source } = fixture({ work: mangaPage.replaceAll('https://mangaonline.love/', 'https://mangaonline.example/') });
+  it('reads chapter links on the domain the site redirected to', async () => {
+    const { source } = fixture({ work: mangaPage.replaceAll('https://mangabr.blog/', 'https://mangaonline.example/') });
     const result = await source.getMangaUpdate({ manga, fetchDetails: false, fetchChapters: true });
 
-    expect(result.chapters?.map((value) => [value.id, value.url, value.uploadedAt])).toEqual([
-      ['fixture-work-one-capitulo-12', 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-12/', '2026-10-26T03:00:00.000Z'],
-      ['fixture-work-one-capitulo-11-5', 'https://mangaonline.love/capitulo/fixture-work-one-capitulo-11-5/', '2025-12-02T03:00:00.000Z'],
-      ['fixture-work-one-extra', 'https://mangaonline.love/capitulo/fixture-work-one-extra/', undefined],
+    expect(result.chapters?.map((value) => [value.id, value.url])).toEqual([
+      ['fixture-work-one-capitulo-12', 'https://mangabr.blog/capitulo/fixture-work-one-capitulo-12/'],
+      ['fixture-work-one-capitulo-11-5', 'https://mangabr.blog/capitulo/fixture-work-one-capitulo-11-5/'],
+      ['fixture-work-one-extra', 'https://mangabr.blog/capitulo/fixture-work-one-extra/'],
     ]);
   });
 
-  it('dates grid days within six months of the relative date, as upstream', () => {
-    const now = Date.parse('2026-01-10T12:00:00Z');
+  it('opens chapters stored while the site was on an earlier domain', async () => {
+    const { source, requests } = fixture();
 
-    expect(chapterDate('há 3 dias', '28 DE DEZ.', now)).toBe('2025-12-28T03:00:00.000Z');
-    expect(chapterDate('há 2 meses', '5 DE NOV.', now)).toBe('2025-11-05T03:00:00.000Z');
-    expect(chapterDate('há 1 hora', '29 DE FEV.', now)).toBe('2026-02-28T03:00:00.000Z');
-    expect(chapterDate('há 3 dias', '31 DE FEV.', now)).toBeUndefined();
-    expect(chapterDate('há 3 dias', undefined, now)).toBeUndefined();
+    for (const domain of ['mangaonline.love', 'mangaonline.dog']) {
+      const pages = await source.getPageList({ ...chapter, url: chapter.url.replace('mangabr.blog', domain) });
+
+      expect(pages[0]!.url).toBe(chapter.url);
+      expect(requests.at(-1)!.url).toBe(chapter.url);
+    }
+  });
+
+  it('counts relative dates back from the clock, as upstream', () => {
+    const now = Date.parse('2026-12-29T12:00:00Z');
+
+    expect(chapterDate('Há 16 horas', now)).toBe('2026-12-28T20:00:00.000Z');
+    expect(chapterDate('há 45 minutos', now)).toBe('2026-12-29T11:15:00.000Z');
+    expect(chapterDate('há 1 dia', now)).toBe('2026-12-28T12:00:00.000Z');
+    expect(chapterDate('há 1 mês', now)).toBe('2026-11-29T12:00:00.000Z');
+    expect(chapterDate('há 3 meses', now)).toBe('2026-09-30T12:00:00.000Z');
+    expect(chapterDate('há 2 anos', now)).toBe('2024-12-29T12:00:00.000Z');
+    expect(chapterDate('em breve', now)).toBeUndefined();
+    expect(chapterDate('', now)).toBeUndefined();
   });
 
   it('avoids network work without update flags and rejects foreign or mismatched references', async () => {
@@ -143,10 +157,10 @@ describe('Manga Online details, chapters, pages and images', () => {
     const pages = await source.getPageList(chapter);
 
     expect(pages.map((page) => [page.id, page.index, page.imageUrl])).toEqual([
-      ['fixture-work-one-capitulo-12:0', 0, 'https://mangaonline.love/wp-content/uploads/chapters/fixture/01.jpg'],
-      ['fixture-work-one-capitulo-12:1', 1, 'https://mangaonline.love/wp-content/uploads/chapters/fixture/02.jpg'],
+      ['fixture-work-one-capitulo-12:0', 0, 'https://mangabr.blog/wp-content/uploads/chapters/fixture/01.jpg'],
+      ['fixture-work-one-capitulo-12:1', 1, 'https://mangabr.blog/wp-content/uploads/chapters/fixture/02.jpg'],
     ]);
-    expect(await source.getImageUrl(pages[1]!)).toBe('https://mangaonline.love/wp-content/uploads/chapters/fixture/02.jpg');
+    expect(await source.getImageUrl(pages[1]!)).toBe('https://mangabr.blog/wp-content/uploads/chapters/fixture/02.jpg');
     await expect(
       fixture({ pages: '<html><body><div class="reader-content"></div></body></html>' }).source.getPageList(chapter),
     ).rejects.toMatchObject({

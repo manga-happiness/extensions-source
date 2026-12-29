@@ -1,5 +1,5 @@
 {
-  "revision": "ef952a64df831c33c29c276d9c283b4cd7633ce1",
+  "revision": "8ca05b73ada878e8619bd9ed342171bffda107f4",
   "path": "src/pt/mangaonline",
   "extensionName": "Manga Online",
   "sources": [
@@ -7,7 +7,7 @@
       "name": "Manga Online",
       "lang": "pt-BR",
       "versionId": 3,
-      "baseUrl": "https://mangaonline.love",
+      "baseUrl": "https://mangabr.blog",
       "sourceId": "2253598980094211710",
       "previousIds": ["3930085636692943299", "7203957529449460928"]
     }

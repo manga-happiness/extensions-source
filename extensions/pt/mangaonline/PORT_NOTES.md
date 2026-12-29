@@ -1,7 +1,7 @@
 # Manga Online port notes
 
 Reference: Keiyoushi `src/pt/mangaonline` at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`, under Apache-2.0. The TypeScript files identify their
+`8ca05b73ada878e8619bd9ed342171bffda107f4`, under Apache-2.0. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
 and exact license terms.
 
@@ -13,27 +13,31 @@ Upstream identity:
 ## Port
 
 The port follows `MangaOnline.kt` (versionId 3, WordPress site
-`https://mangaonline.love`) with the SDK HTML helpers:
+`https://mangabr.blog`) with the SDK HTML helpers:
 
 - Rate limit as upstream: three requests per second, except paths under
   `/wp-content/` (static images), which bypass it.
-- Popular and latest are `/manga/[page/N/]?ordem=popular|recentes`; search is
-  `/[page/N/]?s=<text>`. Cards are `article.home-manga-card, .manga-card`, the
-  first link containing `/manga/`, the `h3` title and the cover without its
-  `-WxH` size suffix. The next page exists when `a.next.page-numbers` does.
+- Popular is `/manga/[page/N/]`; search is `/[page/N/]?s=<text>`. Cards are
+  `.manga-card-modern` (catalog) and `.manga-card` (search), the first link
+  containing `/manga/`, the `h3` title and the cover without its `-WxH` size
+  suffix. The next page exists when the page has works and
+  `a.next.page-numbers`.
+- There is no latest list: since its new layout the site orders the catalog by
+  latest chapter whatever order is asked for, so upstream dropped it and the
+  manifest declares `latestUpdates: false`.
   The upstream has no filters; the port rejects any filter with `INVALID_FILTER`.
 - Details and chapters come from the same work page `/manga/<slug>/`: own text
-  of `h1.manga-title`, cover, synopsis paragraphs, `.manga-tag` genres without
+  of `h1.manga-title`, cover (also without its size suffix), synopsis paragraphs, `.manga-tag` genres without
   numeric terms and the "Status" meta value. Chapters keep page order.
-- Chapter dates port `parseDate`: the grid day without a year ("26 DE OUT.")
-  placed within six months of the list's relative date ("há 2 semanas") in
-  America/Sao_Paulo (UTC-03:00), computed from the injected clock. A chapter
-  without a grid day, or with an impossible day, has no date. The chapter
-  number is read from the name ("Capítulo 11,5" is `11.5`) when present.
+- Chapter dates port `parseDate`: the list only says how long ago
+  ("há 2 semanas"), counted back from the injected clock with 30-day months and
+  365-day years. A text without a known amount and unit has no date, where
+  upstream uses the current time. The chapter name is `.chapter-number`, and its
+  number is read from it ("Capítulo 11,5" is `11.5`) when present.
 - Pages are the `img.chapter-image` sources of `/capitulo/<slug>/`; none is
   `INVALID_RESPONSE`. Images go through the SDK `fetchImage`.
-- Page images and covers are requested without a `Referer`. Since 2026-12-24
-  the site, now on `mangaonline.dog`, was seen to answer 403 to images whose
+- Page images and covers are requested without a `Referer`. On 2026-12-24
+  the site, then on `mangaonline.dog`, was seen to answer 403 to images whose
   `Referer` is another site, its previous `mangaonline.love` included; it serves
   them with its current domain or with none. Without one, an image address kept
   from the previous domain also works after its redirect.
@@ -42,13 +46,14 @@ Identities: the work ID is the `/manga/<slug>/` slug and the chapter ID the
 `/capitulo/<slug>/` slug; a chapter link in another form is
 `INVALID_RESPONSE`.
 As upstream `setUrlWithoutDomain`, list and chapter links are read by path
-whatever their host: the site redirects `mangaonline.love` to its current
-domain, whose links carry the new host, while requests keep the upstream base
-URL. Typed failures: `HTTP_ERROR`, `CHALLENGE`,
+whatever their host, because the site moves between domains (`mangaonline.love`,
+`mangaonline.dog`, then `mangabr.blog`) and keeps its paths. Chapters and pages
+stored with an earlier domain open on the current one. Typed failures: `HTTP_ERROR`, `CHALLENGE`,
 `INVALID_RESPONSE`, `INVALID_ARGUMENT`.
 
-Not ported: Mihon-only deep links (`getMangasByUrl` for `/manga/`,
-`/capitulo/` and `/genre/` links).
+Not ported: Mihon-only deep links (`getMangaByUrl` and `getMangasByUrl` for
+`/manga/`, `/capitulo/` and `/genre/` links), related works and the view count,
+which the SDK does not carry.
 
 ## Backup URL conversion and earlier versions
 
@@ -56,7 +61,8 @@ The SDK does not say which accepted ID a backup work came from, so the
 offline `upstreamIdentity` tells the versions apart by URL form:
 
 - versionId 3 (`2253598980094211710`): works `/manga/<slug>/` and chapters
-  `/capitulo/<slug>/`, relative or on `mangaonline.love`, map to the slugs.
+  `/capitulo/<slug>/`, relative or on `mangabr.blog`, `mangaonline.dog` or
+  `mangaonline.love`, map to the slugs.
 - versionId 1 (`3930085636692943299`) covers two upstream sites. The 2024
   `mangaonline.biz` source (removed in 2025-11) used `/manga/<slug>/` and
   `/capitulo/<slug>/` paths; the Madara source (2025-12 to 2026-08, revisions
