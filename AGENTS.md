@@ -124,7 +124,8 @@ and never edit the generated upstream IDs by hand. Never commit a real backup
 or its plan: backups carry personal reading data. Code, fixtures and file names
 are in English.
 
-Keiyoushi references: `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa` (default for new ports),
+Keiyoushi references: `8ca05b73ada878e8619bd9ed342171bffda107f4` (default for new ports),
+`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`,
 `f8f1cfa97451f0920ede37d9c9e092fc859abe65`, `755aba3059995425eeab7353ea83990c944e5032`,
 `ef952a64df831c33c29c276d9c283b4cd7633ce1` and `8f3b1eaca08074f3f7d10cc036d6a4339461ee6f`; a port cites the one
 it follows.
