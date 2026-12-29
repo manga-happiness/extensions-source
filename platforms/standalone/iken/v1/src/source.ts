@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt), 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript factory on the public SDK with typed errors, cancellation, bounded in-memory caches, a
 // per-update chapters-endpoint fallback instead of a persisted preference, chapter pages from the HTML through the
 // SDK HTML helpers with an empty list as a failure, and no view analytics requests.

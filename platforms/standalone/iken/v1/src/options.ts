@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt, Filters.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, lib-multisrc/iken (Iken.kt, Filters.kt), 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: the Kotlin `open` members as one options object of a TypeScript factory, with the English labels of messages_en.
 import type { Choice, SourceManifest } from '@manga-happiness/extractor-sdk';
 

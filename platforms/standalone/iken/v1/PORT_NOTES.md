@@ -1,6 +1,6 @@
 # iken platform port notes
 
-Reference: Keiyoushi `lib-multisrc/iken` at `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`, under Apache-2.0. Sources that
+Reference: Keiyoushi `lib-multisrc/iken` at `8ca05b73ada878e8619bd9ed342171bffda107f4`, under Apache-2.0. Sources that
 use this platform bundle it into their own package and cite `lib-multisrc/iken/` in their
 `THIRD_PARTY_NOTICES.md` and `PORT_NOTES.md`.
 
@@ -20,6 +20,9 @@ keys and the status, type and sort options (English labels of `messages_en.prope
   multi-select of the genres of `api/genres` (cached for one hour, omitted when empty, errors propagated).
 - Details come from `api/post?postSlug=`. Works use the numeric post ID as local ID and keep the slug in metadata;
   a slug now pointing to another post is an `IDENTITY_CONFLICT`, novels are `UNSUPPORTED_CAPABILITY`.
+- The alternative titles are `alternateTitles`, not part of the description. Upstream passes the site's text as one
+  title; the platform splits the names it lists with `/` between them, so searches match each one. The SDK has no
+  upcoming or dropped status, so `COMING_SOON` stays ongoing and `DROPPED` cancelled.
 - Chapters come from the post. When `totalChapterCount` exceeds the embedded list, the platform also reads
   `api/chapters?postId=` and keeps the longer list. Upstream persisted that switch in a hidden preference; the port
   decides on every update instead.
@@ -48,5 +51,7 @@ keys and the status, type and sort options (English labels of `messages_en.prope
 - `analytics/updateViews`: upstream fires an unawaited POST after details and page lists to raise the site's view
   counters. It adds traffic without affecting the result (scheduled checks would inflate the counters), so the port
   sends nothing.
+- The shield cookie (`vShield`): on a 403 without that cookie upstream loads the home page and repeats the request. A
+  source cannot see the host's cookies, and Vortex Scans answered every stage of a real run on 2026-12-29 without it.
 - Related works (`api/recommendations`) and `getMangaByUrl` deep links: the SDK has no such operations.
 - Arabic labels (`messages_ar.properties`): no Iken source in this repository uses Arabic yet.

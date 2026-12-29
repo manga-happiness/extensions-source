@@ -1,7 +1,7 @@
 # Vortex Scans port notes
 
 Reference: Keiyoushi `src/en/vortexscans` and `lib-multisrc/iken` at
-`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`, under Apache-2.0. The TypeScript files identify their
+`8ca05b73ada878e8619bd9ed342171bffda107f4`, under Apache-2.0. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
 and exact license terms.
 

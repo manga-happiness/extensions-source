@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, src/en/vortexscans, 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, src/en/vortexscans, 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: public TypeScript SDK manifest with textual identities, provenance and the offline upstream identity.
 import type { SourceManifest } from '@manga-happiness/extractor-sdk';
 
@@ -7,7 +7,7 @@ export const manifest: SourceManifest = {
   id: 'en.vortexscans',
   name: 'Vortex Scans',
   language: 'en',
-  version: '1.0.3',
+  version: '1.0.4',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {
@@ -22,7 +22,7 @@ export const manifest: SourceManifest = {
   },
   upstream: {
     repository: 'https://github.com/keiyoushi/extensions-source',
-    revision: '3b0a5e269ddf1284eaf99422f3100951f0aeb9fa',
+    revision: '8ca05b73ada878e8619bd9ed342171bffda107f4',
     path: 'src/en/vortexscans',
     sourceId: '2559570015828016575',
     license: 'Apache-2.0',

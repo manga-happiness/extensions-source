@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the port of Keiyoushi extensions-source, lib-multisrc/iken, 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
+// Tests of the port of Keiyoushi extensions-source, lib-multisrc/iken, 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: deterministic synthetic fixtures through an injected transport; no network.
 import { describe, expect, it } from 'vitest';
 import { createDefaultContext, parseChapter, serializeChapter } from '@manga-happiness/extractor-sdk';
@@ -134,7 +134,8 @@ describe('Iken catalog', () => {
       status: 'ongoing',
       coverUrl: 'https://cdn.example.test/covers/101.webp',
       authors: ['Author A'],
-      description: 'First line. Second & last line.\n\nAlternative Names: Comic Alt',
+      alternateTitles: ['Comic Alt', '合成漫画', 'Fate/Comic'],
+      description: 'First line. Second & last line.',
     });
 
     await source.getLatestUpdates(1);

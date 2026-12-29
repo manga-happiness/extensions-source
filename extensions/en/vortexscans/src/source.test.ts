@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the port of Keiyoushi extensions-source, src/en/vortexscans and lib-multisrc/iken, 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa.
+// Tests of the port of Keiyoushi extensions-source, src/en/vortexscans and lib-multisrc/iken, 8ca05b73ada878e8619bd9ed342171bffda107f4.
 import { describe, expect, it } from 'vitest';
 import { createDefaultContext } from '@manga-happiness/extractor-sdk';
 import type { HttpRequest, Manga } from '@manga-happiness/extractor-sdk';
