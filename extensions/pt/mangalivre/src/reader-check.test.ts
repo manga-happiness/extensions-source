@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultContext, SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, HttpRequest, JsonValue } from '@manga-happiness/extractor-sdk';
-import { FakeBrowserCapability, FakeCheckPage } from '@manga-happiness/extractor-testkit';
+import { CapturingSourceLogger, FakeBrowserCapability, FakeCheckPage } from '@manga-happiness/extractor-testkit';
 import protectedFixture from '../fixtures/published-protected-sequence.json' with { type: 'json' };
 import { createSource } from './index.js';
 
@@ -149,6 +149,7 @@ function setup(behaviour: Behaviour = {}, direct: { status: number; body: Record
   let generation = 1;
   const site = new ReaderSite(behaviour);
   const requests: HttpRequest[] = [];
+  const log = new CapturingSourceLogger();
   const goto = site.page.goto.bind(site.page);
 
   site.page.goto = async (url, signal) => {
@@ -158,6 +159,7 @@ function setup(behaviour: Behaviour = {}, direct: { status: number; body: Record
   const browser = new FakeBrowserCapability({ checkPage: () => site.page });
   const context = createDefaultContext({
     sourceId: 'pt.toonlivre',
+    log,
     sessionScope: {
       id: 'controlled-session',
       get generation() {
@@ -196,6 +198,7 @@ function setup(behaviour: Behaviour = {}, direct: { status: number; body: Record
     site,
     browser,
     requests,
+    log,
     source: createSource(context),
     accesses: () => requests.filter(({ url }) => url.endsWith('/chapter/access')).length,
     advance: (ms: number) => (now += ms),
@@ -275,11 +278,16 @@ describe('ToonLivre reader check without a person', () => {
   });
 
   it.each([
-    ['restarts', { error: 'Bloqueio por reinício do Turnstile.', readerRestartLimited: true, retryAfterSeconds: 21600 }, 6 * HOUR],
-    ['chapters', { error: 'Limite de capítulos.', readerChapterQuotaLimited: true, retryAfterSeconds: 90.5 }, 90_500],
-    ['open verifications', { ...asks.body, interactivePending: true }, 6 * HOUR],
-    ['the message of an open verification', { error: 'Interactive verification already in progress' }, 6 * HOUR],
-  ])('waits when the site limits %s, whoever finds it, and asks it nothing meanwhile', async (_name, body, wait) => {
+    [
+      'restarts',
+      { error: 'Bloqueio por reinício do Turnstile.', readerRestartLimited: true, retryAfterSeconds: 21600 },
+      6 * HOUR,
+      'check restarts',
+    ],
+    ['chapters', { error: 'Limite de capítulos.', readerChapterQuotaLimited: true, retryAfterSeconds: 90.5 }, 90_500, 'chapters'],
+    ['open verifications', { ...asks.body, interactivePending: true }, 6 * HOUR, 'unfinished check'],
+    ['the message of an open verification', { error: 'Interactive verification already in progress' }, 6 * HOUR, 'unfinished check'],
+  ])('waits when the site limits %s, whoever finds it, and asks it nothing meanwhile', async (_name, body, wait, limit) => {
     const refusal = { status: 429, body };
 
     for (const run of [setup({}, refusal), setup({ without: refusal })]) {
@@ -287,6 +295,7 @@ describe('ToonLivre reader check without a person', () => {
 
       await expect(run.source.getPageList(chapter)).rejects.toMatchObject(limited);
       expect(run.site.page.passed).toEqual([]);
+      expect(run.log.at('warn')).toMatchObject([{ tags: { limit, minutes: String(Math.ceil(wait / 60_000)) } }]);
       const { length } = run.requests;
 
       await expect(run.source.getPageList(another)).rejects.toMatchObject(limited);

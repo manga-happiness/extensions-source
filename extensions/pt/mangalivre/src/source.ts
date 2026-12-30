@@ -15,6 +15,7 @@ import {
   resolvePreferences,
   sourceIdText,
   SourceError,
+  sourceLog,
 } from '@manga-happiness/extractor-sdk';
 import type {
   Chapter,
@@ -102,7 +103,7 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
   const localScope = crypto.randomUUID();
   const scope = () => contextScope(context, localScope);
   const images = new ReaderImages(context, scope);
-  const limit = new ReaderLimit(() => context.clock.now());
+  const limit = new ReaderLimit(() => context.clock.now(), sourceLog(context));
   // While the site asks every chapter for its check, a direct access before the browser would only be one more start.
   let browserFirst = false;
   const legacyImage = (page: import('@manga-happiness/extractor-sdk').Page) => {

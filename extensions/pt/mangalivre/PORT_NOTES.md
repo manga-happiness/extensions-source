@@ -115,6 +115,10 @@ based on the site's published frontend; no Keiyoushi code is used.
   the session kept the cookies of the first, so each chapter needs its own. Each took about
   nine seconds from the browser opening to the first image.
 
+An unfinished check matters too: when the widget needs an interaction, the site's reader
+reports it to `/api/reader/turnstile/interactive`, and the site then answers
+`interactivePending` for up to six hours unless that check ends.
+
 ## Waits of the site
 
 The site limits how often a reader may restart its check (`readerRestartLimited`) and how
@@ -123,7 +127,7 @@ a 429 with `Interactive verification already in progress`, while a check is open
 Its reader shows only a wait in those cases, with `retryAfterSeconds` or six hours without
 it, so a person would find no check to pass. The source fails with `SOURCE_LIMITED` and that
 time, wherever it finds the limit, and until then answers for every chapter without a
-request. Searches, details and chapter lists go on. The time is kept in memory only.
+request. A log record names the limit. Searches, details and chapter lists go on. The time is kept in memory only.
 
 The legacy reader collector observes resources and DOM image URLs. It accepts direct CDN
 URLs or the known edgecompute proxy, requires HTTPS and the exact manga/chapter
