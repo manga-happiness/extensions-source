@@ -7,7 +7,7 @@ export const manifest: SourceManifest = {
   id: 'en.vortexscans',
   name: 'Vortex Scans',
   language: 'en',
-  version: '1.0.4',
+  version: '1.0.5',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {

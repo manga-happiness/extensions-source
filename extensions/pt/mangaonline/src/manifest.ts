@@ -7,7 +7,7 @@ export const manifest: SourceManifest & { acceptedUpstreamSourceIds: string[] } 
   id: 'pt.mangaonline',
   name: 'Manga Online',
   language: 'pt-BR',
-  version: '1.1.0',
+  version: '1.1.1',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {

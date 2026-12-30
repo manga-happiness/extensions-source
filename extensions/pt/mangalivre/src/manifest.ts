@@ -8,7 +8,7 @@ export const manifest: SourceManifest & { nsfw: boolean } = {
   id: 'pt.toonlivre',
   name: 'ToonLivre',
   language: 'pt-BR',
-  version: '1.0.6',
+  version: '1.0.7',
   manifestVersion: 1,
   nsfw: true,
   entrypoint: 'index.mjs',
