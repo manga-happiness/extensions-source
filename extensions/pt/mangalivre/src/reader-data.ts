@@ -48,10 +48,21 @@ export function checkReaderScope(auth: ReaderAuthorization, scope: ReaderScope, 
     throw new SourceError('STALE_SESSION', 'Reader reference belongs to another session generation');
   }
 
+  checkReaderExpiry(auth, now);
+}
+
+export function checkReaderExpiry(auth: ReaderAuthorization, now: number): void {
   if (auth.retainedUntil <= now || (auth.expiresAt !== null && auth.expiresAt <= now)) {
     throw new SourceError('OPERATION_RESULT_EXPIRED', 'Reader reference expired; resolve the chapter explicitly');
   }
 }
+
+/**
+ * A browser verification moves the session to the identity that passed it, so what it collected belongs to the session
+ * as it is once the verification answers.
+ */
+export const boundTo = (result: ReaderResult, scope: ReaderScope): ReaderResult =>
+  Array.isArray(result) ? result : { ...result, scope: { ...scope } };
 
 /** The access response is the manifest; fetching only viewport resources is never a manifest. */
 export function parseReaderAccess(

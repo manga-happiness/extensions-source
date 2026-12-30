@@ -3,7 +3,7 @@
 // 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript/SDK, explicit opaque references, validated pages,
 // independent update flags, shared session/browser recovery and ISO UTC dates;
-// the reader access keeps the browser collector instead of a Turnstile token helper,
+// the site's own reader passes its check in a browser instead of a Turnstile token helper,
 // reader verification only when the site asks for it (5b8bd40827ccab3d241b9b44e65a56e4de433a87),
 // a fixed Portuguese Accept-Language and no deep-link lookup (`getMangaByUrl`).
 import {
@@ -29,9 +29,10 @@ import type {
 import { manifest } from './manifest.js';
 import { toonLivreIdentity } from './identity.js';
 import { collectReader } from './reader.js';
-import { contextScope, checkReaderScope, parseReaderAccess, readReaderJson, readerPages, record } from './reader-data.js';
+import { boundTo, contextScope, checkReaderScope, parseReaderAccess, readReaderJson, readerPages, record } from './reader-data.js';
 import type { ReaderResult } from './reader-data.js';
 import { ReaderImages } from './reader-images.js';
+import { ReaderLimit } from './reader-limit.js';
 import { normalizeChapterImage } from './pages.js';
 import { mangaDescription } from './description.js';
 import { filterDefinitions, filterParameters, genreList, LATEST_SORT, POPULAR_SORT } from './filters.js';
@@ -101,6 +102,9 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
   const localScope = crypto.randomUUID();
   const scope = () => contextScope(context, localScope);
   const images = new ReaderImages(context, scope);
+  const limit = new ReaderLimit(() => context.clock.now());
+  // While the site asks every chapter for its check, a direct access before the browser would only be one more start.
+  let browserFirst = false;
   const legacyImage = (page: import('@manga-happiness/extractor-sdk').Page) => {
     if (page.chapterId !== page.metadata.chapterId || new URL(page.url).origin !== SITE) {
       throw new SourceError('INVALID_ARGUMENT', 'Image reference does not match the source chapter');
@@ -308,8 +312,32 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
             chapterNumber,
           });
 
-          if (retained !== undefined) return toPages(retained);
+          if (retained !== undefined) return toPages(boundTo(retained, scope()));
         }
+
+        limit.check();
+        const inBrowser = async () => {
+          browserFirst = false;
+          let asked = false;
+          const result = await collectReader(
+            context,
+            reference,
+            mangaId,
+            chapterNumber,
+            scope,
+            limit,
+            (value) => {
+              asked = value;
+            },
+            options,
+          );
+
+          browserFirst = asked;
+
+          return toPages(result);
+        };
+
+        if (browserFirst) return inBrowser();
 
         const accessScope = scope();
         const response = await context.http.request({
@@ -344,14 +372,12 @@ export const createSource: SourceFactory = (provided = createDefaultContext()) =
         }
 
         if (response.ok) return toPages(parseReaderAccess(result, reference, mangaId, chapterNumber, accessScope, context.clock.now()));
-        // The site says when an access needs its Turnstile check, as upstream reads it; the browser collector lets
-        // the site's own reader pass it and observes the authorized access response. Any other refusal is an error.
-        if (
-          result.requiresTurnstile === true ||
-          (response.status === 429 && result.error === 'Interactive verification already in progress')
-        ) {
-          return toPages(await collectReader(context, reference, mangaId, chapterNumber, scope(), options));
-        }
+        // The site says when readers have to wait and when an access needs its Turnstile check, as upstream reads it; the
+        // browser lets the site's own reader pass it. Any other refusal is an error.
+        const refusal = limit.refusal(response.status, result);
+
+        if (refusal) throw refusal;
+        if (result.requiresTurnstile === true) return inBrowser();
 
         throw new SourceError('HTTP_ERROR', typeof result.error === 'string' ? result.error : 'ToonLivre reader access failed', {
           status: response.status,

@@ -18,9 +18,8 @@ published reader (upstream `Fetch.XHR.from(chapterUrl)`). Without `Origin`, the
 observed server returned 404; with it, the expected 403 verification response
 was reached. A JSON refusal with `requiresTurnstile: true` means the reader must
 pass verification, as upstream reads it since
-`5b8bd40827ccab3d241b9b44e65a56e4de433a87`; the specific 429 `Interactive
-verification already in progress` uses the same shared reader intervention. Any
-other refusal, such as a chapter for registered users, is an HTTP error with the
+`5b8bd40827ccab3d241b9b44e65a56e4de433a87`. A refusal that makes readers wait
+(below) opens no verification. Any other refusal, such as a chapter for registered users, is an HTTP error with the
 site's message, because a person passing the verification would not solve it.
 
 ## Update to `755aba3059995425eeab7353ea83990c944e5032`
@@ -85,6 +84,46 @@ reader WebView with Cloudflare Turnstile and added filters. Mapped as follows:
   per-work rating, so the manifest marks the whole source with `nsfw: true`.
 - The view count, rating and year fields have no SDK counterpart; the rating and
   the year stay in the description.
+
+## Reader check without a person
+
+Since SDK 1.3.0 the source also offers an automatic way through the reader check
+(`src/reader-check.ts`), used by hosts with a trawl for the checks of a site and
+ignored by any other host, where a person solves it as before. It is original code
+based on the site's published frontend; no Keiyoushi code is used.
+
+- One browser does the whole action, with the cookies of the source's session. It opens
+  the page of the work, clicks the link of the chapter and lets the site's own reader ask
+  for it. When the answer asks for the Turnstile, the host passes it in that page and the
+  reader asks again by itself. The source never sees the token: the site binds it to the
+  `turnstileCData` of its own refusal, so a token used outside that page is refused and
+  counts as a restart.
+- A script of the site's advertisements swallows the first click, so the link is clicked
+  until the page moves, at most four times. A chapter the page of the work does not list
+  opens by its address.
+- The scripts of `src/reader-scripts.ts` only record the access answers of the chapter and
+  hold the reader's page requests, because a handle may work only once and the server is
+  who fetches the pages. They are text because the bundler would rewrite functions.
+- The access answer goes through the same validation as every other one. The authorization
+  is bound to the session after the verification answers, since the session then takes the
+  identity of the browser that passed the check.
+- While the last chapter needed the check, the next one goes to the browser at once: a
+  direct access first would only start the reader one more time. When the reader opens
+  without asking, or a check fails, the direct access comes first again. Measured on the real site on
+  2026-12-30 with trawl 2.0.1, two chapters in a row: one direct access before the browser
+  did not reach the restart limit, and the second chapter asked for the check again although
+  the session kept the cookies of the first, so each chapter needs its own. Each took about
+  nine seconds from the browser opening to the first image.
+
+## Waits of the site
+
+The site limits how often a reader may restart its check (`readerRestartLimited`) and how
+many chapters it opens (`readerChapterQuotaLimited`), and answers `interactivePending`, or
+a 429 with `Interactive verification already in progress`, while a check is open elsewhere.
+Its reader shows only a wait in those cases, with `retryAfterSeconds` or six hours without
+it, so a person would find no check to pass. The source fails with `SOURCE_LIMITED` and that
+time, wherever it finds the limit, and until then answers for every chapter without a
+request. Searches, details and chapter lists go on. The time is kept in memory only.
 
 The legacy reader collector observes resources and DOM image URLs. It accepts direct CDN
 URLs or the known edgecompute proxy, requires HTTPS and the exact manga/chapter

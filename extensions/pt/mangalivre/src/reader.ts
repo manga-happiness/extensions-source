@@ -3,20 +3,28 @@
 // ef952a64df831c33c29c276d9c283b4cd7633ce1. Changes: shared response metadata,
 // current canvas-reader manifests, scoped authorization and explicit cleanup.
 // Upstream removed this activity at 755aba3059995425eeab7353ea83990c944e5032 for a
-// Turnstile token helper the SDK has no counterpart for; the site's own reader passes
-// Turnstile in the browser and this collector observes its access response.
+// Turnstile token helper; here the site's own reader passes Turnstile in the browser, of a
+// person or automatic (reader-check.ts), and its access response is collected.
 import { SourceError } from '@manga-happiness/extractor-sdk';
 import type { Chapter, OperationOptions, SourceContext } from '@manga-happiness/extractor-sdk';
 import { normalizeChapterImage, normalizedPages } from './pages.js';
-import { checkReaderScope, parseReaderAccess, record, READER_API, READER_SITE } from './reader-data.js';
+import { openInReader } from './reader-check.js';
+import { boundTo, checkReaderExpiry, parseReaderAccess, record, READER_API, READER_SITE } from './reader-data.js';
 import type { ReaderResult, ReaderScope } from './reader-data.js';
+import type { ReaderLimit } from './reader-limit.js';
 
+/**
+ * Opens the chapter in a browser: an automatic one of the host that passes the site's check, or the one of a person.
+ * [passed] learns whether the site asked for the check when no person was needed.
+ */
 export async function collectReader(
   context: SourceContext,
   chapter: Chapter,
   mangaId: string,
   chapterNumber: string,
-  scope: ReaderScope,
+  scope: () => ReaderScope,
+  limit: ReaderLimit,
+  passed: (asked: boolean) => void,
   options: OperationOptions = {},
 ): Promise<ReaderResult> {
   if (!context.browser) {
@@ -26,7 +34,8 @@ export async function collectReader(
     });
   }
 
-  return context.browser.resolve<ReaderResult>({
+  const opening = scope();
+  const result = await context.browser.resolve<ReaderResult>({
     url: chapter.url,
     origin: READER_SITE,
     reason: 'Reader verification required',
@@ -64,7 +73,13 @@ export async function collectReader(
 
           const request = record(response.requestJson);
 
-          if (request.mangaId !== mangaId || request.chapterId !== chapter.id || response.status !== 200) return;
+          if (request.mangaId !== mangaId || request.chapterId !== chapter.id) return;
+          if (response.status !== 200) {
+            // Nobody can solve a wait: the site's reader shows no check during it.
+            failure ??= limit.refusal(response.status, record(response.json));
+
+            return;
+          }
 
           try {
             if (response.error) {
@@ -73,7 +88,7 @@ export async function collectReader(
               });
             }
 
-            manifest = parseReaderAccess(response.json, chapter, mangaId, chapterNumber, scope, context.clock.now());
+            manifest = parseReaderAccess(response.json, chapter, mangaId, chapterNumber, opening, context.clock.now());
           } catch (error) {
             failure = error;
           }
@@ -114,9 +129,26 @@ export async function collectReader(
         stopResponses?.();
       }
     },
+    automatic: {
+      checks: ['turnstile'],
+      async collect(page, signal) {
+        const { access, asked } = await openInReader(
+          page,
+          { url: chapter.url, mangaId, chapterId: chapter.id },
+          limit,
+          context.clock,
+          signal,
+        );
+        const manifest = parseReaderAccess(access, chapter, mangaId, chapterNumber, opening, context.clock.now());
+
+        passed(asked);
+
+        return manifest;
+      },
+    },
     validate(result) {
       if (Array.isArray(result)) return result.length > 0 && normalizedPages(result, mangaId, chapterNumber).length === result.length;
-      checkReaderScope(result, scope, context.clock.now());
+      checkReaderExpiry(result, context.clock.now());
 
       return (
         result.mangaId === mangaId &&
@@ -127,4 +159,6 @@ export async function collectReader(
       );
     },
   });
+
+  return boundTo(result, scope());
 }

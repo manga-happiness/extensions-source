@@ -82,15 +82,16 @@ describe('ToonLivre direct reader access', () => {
     expect(requests.at(-1)?.headers?.['Accept-Language']).toBe('pt-BR,en-US;q=0.9,en;q=0.8');
   });
 
-  it('asks for reader verification only when the site requires it, other errors as HTTP errors', async () => {
+  it('asks for reader verification only when the site requires it, waits when told to, and keeps other errors as HTTP errors', async () => {
     for (const error of ['Reader verification required', 'Turnstile verification failed']) {
       await expect(fixture(403, { error, requiresTurnstile: true }).source.getPageList(chapter)).rejects.toMatchObject({
         code: 'READER_VERIFICATION_REQUIRED',
       });
     }
 
+    // The site's reader shows only a wait then, so nobody could pass a check.
     await expect(fixture(429, { error: 'Interactive verification already in progress' }).source.getPageList(chapter)).rejects.toMatchObject(
-      { code: 'READER_VERIFICATION_REQUIRED' },
+      { code: 'SOURCE_LIMITED' },
     );
 
     // A refusal a person cannot solve keeps the site's message instead of opening a verification.

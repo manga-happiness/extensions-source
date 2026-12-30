@@ -18,7 +18,12 @@ binary image without Spring, Angular, SQLite or a runner. Its reports distinguis
 passed, blocked and not-reached stages under `.build/standalone-smoke/`. Exit code
 2 is a blocked real smoke, never success inferred from fixtures.
 
-For the reader's human/browser verification, use a full runtime config whose
+The site can ask for a Turnstile check before it opens a chapter. With a trawl in the
+`solvers` of the runtime config (`"service": "TRAWL"`), the source passes it without a
+person; otherwise a visible browser waits for one. When the site makes readers wait, the
+source fails with `SOURCE_LIMITED` and the time, and asks the site for no chapter until then.
+
+For either verification, use a full runtime config whose
 `sourceId` is **`pt.toonlivre`** (change the MangaFlix sample before using it):
 
 ```sh
@@ -26,7 +31,7 @@ npm run smoke --workspace @manga-happiness/mangalivre -- --runtime-config .build
 ```
 
 See [the guide to writing a source](../../../docs/writing-a-source.md#try-it-against-the-site) for session files, visible Chromium, private CDP,
-User-Agent/proxy matching and optional FlareSolverr. A context without the browser
+User-Agent/proxy matching and optional solvers. A context without the browser
 adapter returns `READER_VERIFICATION_REQUIRED` instead of inventing an empty chapter.
 Config/output CLI paths are relative to the repository root, while paths in config
 are relative to that file. Set `browser.executablePath` for an installed Chromium
