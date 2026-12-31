@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/en/asurascans (Dto.kt and the Astro helpers of AsuraScans.kt),
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript DTO shapes, typed SourceError failures, SDK HTML helpers instead of Jsoup, UTC ISO dates,
 // an injected clock for early-access locks and public SDK catalog models instead of SManga/SChapter.
 import { htmlAttribute, htmlText, parseHtml, selectAll, SourceError } from '@manga-happiness/extractor-sdk';
@@ -142,7 +142,23 @@ function compact(value: number): string {
   return String(value);
 }
 
-/** Upstream `parseDescription`: rank, rating and bookmarks, then the description text, then alternative titles. */
+/**
+ * Upstream `Jsoup.parseBodyFragment(description).toMarkdown()` as plain text: one paragraph per `<p>`. The site also
+ * sends a last paragraph closed without having been opened, so the text is cut at the tags and each piece is parsed
+ * inside an element, never as a fragment that may start with a closing tag.
+ */
+function descriptionText(html: string): string {
+  return html
+    .split(/<\/?p(?:\s[^>]*)?>/i)
+    .map((piece) => htmlText(parseHtml(`<div>${piece}</div>`)))
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/**
+ * Rank, rating and bookmarks, which upstream keeps in fields the SDK does not have, then the description text.
+ * Alternative titles go to `alternateTitles` instead.
+ */
 export function detailsDescription(dto: MangaDetailsDto): string {
   const parts: string[] = [];
   const metadata = [
@@ -152,12 +168,9 @@ export function detailsDescription(dto: MangaDetailsDto): string {
   ].filter((entry): entry is string => entry !== undefined);
 
   if (metadata.length) parts.push(metadata.join(' • '));
-  const text = dto.description ? htmlText(parseHtml(dto.description)) : '';
+  const text = dto.description ? descriptionText(dto.description) : '';
 
   if (text) parts.push(text);
-  const alternatives = alternativeTitles(dto);
-
-  if (alternatives.length) parts.push(`Alternative Titles:\n${alternatives.map((title) => `- ${title}`).join('\n')}`);
 
   return parts.join('\n\n');
 }

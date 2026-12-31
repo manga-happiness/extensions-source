@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, src/en/asurascans, ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, src/en/asurascans, 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript port on the public SDK: API search with filters, Astro props of the details and reader pages
 // read with the SDK HTML helpers, the "hide premium chapters" preference, typed failures instead of empty lists,
 // cancellable SDK transport/images and the upstream rate limit as a shared context quota. Pages served as scrambled

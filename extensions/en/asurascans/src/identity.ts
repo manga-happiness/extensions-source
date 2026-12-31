@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL formats from Keiyoushi extensions-source, src/en/asurascans (MangaDto.toSManga, MangaUrlDto.apply
-// and ChapterDto.toSChapter), ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// and ChapterDto.toSChapter), 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: offline TypeScript conversion between upstream URLs and the port's textual references.
 import { urlTemplateIdentity } from '@manga-happiness/extractor-sdk';
 import type { UpstreamIdentity } from '@manga-happiness/extractor-sdk';

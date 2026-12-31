@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, src/en/asurascans, ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// Adapted from Keiyoushi extensions-source, src/en/asurascans, 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: public TypeScript SDK manifest with textual identities, provenance and the offline upstream identity.
 import type { SourceManifest } from '@manga-happiness/extractor-sdk';
 
@@ -7,7 +7,7 @@ export const manifest: SourceManifest = {
   id: 'en.asurascans',
   name: 'Asura Scans',
   language: 'en',
-  version: '1.0.4',
+  version: '1.0.5',
   manifestVersion: 1,
   entrypoint: 'index.mjs',
   capabilities: {
@@ -22,7 +22,7 @@ export const manifest: SourceManifest = {
   },
   upstream: {
     repository: 'https://github.com/keiyoushi/extensions-source',
-    revision: 'ef952a64df831c33c29c276d9c283b4cd7633ce1',
+    revision: '8ca05b73ada878e8619bd9ed342171bffda107f4',
     path: 'src/en/asurascans',
     sourceId: '6247824327199706550',
     license: 'Apache-2.0',

@@ -1,7 +1,7 @@
 # Asura Scans controlled fixtures
 
 Synthetic responses following the pages and DTOs at Keiyoushi commit
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`. They are deterministic contract/parsing fixtures, not captured
+`8ca05b73ada878e8619bd9ed342171bffda107f4`. They are deterministic contract/parsing fixtures, not captured
 evidence of current website availability. No credentials or downloaded manga
 content are included.
 

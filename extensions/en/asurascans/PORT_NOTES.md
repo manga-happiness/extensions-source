@@ -1,7 +1,7 @@
 # Asura Scans port notes
 
 Reference: Keiyoushi `src/en/asurascans` at
-`ef952a64df831c33c29c276d9c283b4cd7633ce1`, under Apache-2.0. The TypeScript files identify their
+`8ca05b73ada878e8619bd9ed342171bffda107f4`, under Apache-2.0. The TypeScript files identify their
 origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md
 and exact license terms.
 
@@ -34,9 +34,12 @@ work) returns `manga: null` / `unmatched`.
   without the random suffix, which the site redirects to the current one. The work ID is
   `seriesSlug`; `metadata.slug` and `url` keep the current random slug, and each chapter
   keeps it in `metadata.mangaSlug` (upstream `memo`). Chapter IDs are the chapter numbers
-  with upstream's `Float.toString().removeSuffix(".0")` text. The description keeps
-  upstream's format (rank, rating, bookmarks, text, alternative titles); alternative titles
-  are also exposed as `alternateTitles`.
+  with upstream's `Float.toString().removeSuffix(".0")` text. The description starts
+  with the rank, rating and bookmarks, which upstream moved to fields the SDK does not have,
+  followed by the site's paragraphs as plain text; a paragraph the site closes without
+  opening is still read. Alternative titles are `alternateTitles`, not part of the
+  description. The SDK has no dropped status, original language or content access either:
+  dropped works stay cancelled and locked chapters keep the lock in their name.
 - Preference `hidePremiumChapters` (upstream `pref_hide_premium_chapters`, default on)
   hides premium chapters and those still in early access by the injected clock; when it is
   off they are listed with the upstream lock marker.

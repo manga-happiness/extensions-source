@@ -81,13 +81,25 @@ describe('Asura Scans details, chapters and pages', () => {
       metadata: { slug: 'fixture-series-one-a1b2c3d4' },
       coverUrl: 'https://cdn.asurascans.com/covers/fixture-series-one.webp',
       alternateTitles: ['Alt One', 'Alt Two'],
-      description:
-        'Rank: #7 • Rating: 9.46 • Bookmarks: 12.3K\n\nFirst synthetic paragraph & more. Second paragraph.\n\nAlternative Titles:\n- Alt One\n- Alt Two',
+      description: 'Rank: #7 • Rating: 9.46 • Bookmarks: 12.3K\n\nFirst synthetic paragraph & more.\n\nSecond paragraph.',
       authors: ['Fixture Author'],
       artists: ['Fixture Artist'],
       genres: ['Manhwa', 'Action', 'Fantasy'],
       status: 'hiatus',
     });
+  });
+
+  // The site closes some paragraphs it never opened, which upstream's Jsoup reads and a plain fragment parse rejects.
+  it.each([
+    ['Only text.&lt;/p&gt;', 'Only text.'],
+    ['First.&lt;/p&gt;&lt;p class=x&gt;Second &lt;em&gt;one&lt;/em&gt;.', 'First.\n\nSecond one.'],
+    ['Plain &lt;pre&gt;text&lt;/pre&gt;', 'Plain text'],
+  ])('reads the description %s', async (description, expected) => {
+    const page = details.replace(/("description":\[0,")[^"]*(")/, (_, before: string, after: string) => before + description + after);
+    const { source } = fixture({ routes: { 'https://asurascans.com/comics/fixture-series-one': () => html(page) } });
+    const { manga: updated } = await source.getMangaUpdate({ manga, fetchDetails: true, fetchChapters: false });
+
+    expect(updated.description).toBe(`Rank: #7 • Rating: 9.46 • Bookmarks: 12.3K\n\n${expected}`);
   });
 
   it('hides premium and early access chapters by default', async () => {

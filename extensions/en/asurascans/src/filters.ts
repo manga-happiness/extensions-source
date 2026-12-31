@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/en/asurascans (Filters.kt and getFilterList of AsuraScans.kt),
-// ef952a64df831c33c29c276d9c283b4cd7633ce1; Keiyoushi/Tachiyomi contributors.
+// 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: SDK filter definitions and validation; the creator choices list artists then authors (upstream listed
 // the artists twice while sending authors for the second half) after an "All" choice (blank upstream), and the minimum
 // chapter count must be a number.
