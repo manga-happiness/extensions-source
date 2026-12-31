@@ -124,6 +124,35 @@ and never edit the generated upstream IDs by hand. Never commit a real backup
 or its plan: backups carry personal reading data. Code, fixtures and file names
 are in English.
 
+## Reviewing upstream updates
+
+`upstream-reviews.json`, at the root and ignored by Git, records what was already
+analysed in Keiyoushi for each workspace: the last commit analysed, whether our code
+was updated and why. Read it before looking for or analysing any upstream update, and
+never analyse again what it already covers.
+
+1. Fetch the upstream branch in the local checkout the file names, then for each
+   workspace run `git -C <checkout> log --oneline <reviewedCommit>..upstream/main -- <watch>`.
+   No output means nothing to review.
+2. Analyse only those commits, with
+   `git -C <checkout> diff <reviewedCommit> upstream/main -- <watch>`, against our code.
+   Update ours only for a change readers would notice (a fix, a site change, new data the
+   SDK can carry, another stored URL form), never for a refactoring of the Kotlin code.
+3. Leave the changes listed in `skipped` alone unless their `reconsiderWhen` happened or
+   the user asks. `waitingForSdk` lists what to revisit when the SDK gains a field.
+4. Write the result in the same task, also when nothing was updated: `reviewedCommit` (the
+   upstream head analysed), `reviewedOn`, `upstreamVersion`, `lastChange`, `decision`,
+   `ourVersion`, `reason` and `skipped`. Keep the skipped changes that still apply.
+
+A new port adds its entry, with every shared core file it adapts in `watch`, and a
+retired source loses it. `revision` in a workspace's `upstream.json` is what our code
+follows; `reviewedCommit` is how far upstream was read, so a review without an update
+changes only the latter. The file is in English and exists only in the maintainer's main
+checkout: from a worktree, read and write it there. When it is missing, create it again
+starting from each `revision`.
+
+## Upstream references
+
 Keiyoushi references: `8ca05b73ada878e8619bd9ed342171bffda107f4` (default for new ports),
 `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`,
 `f8f1cfa97451f0920ede37d9c9e092fc859abe65`, `755aba3059995425eeab7353ea83990c944e5032`,

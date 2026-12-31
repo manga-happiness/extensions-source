@@ -14,3 +14,5 @@ openspec/
 .agents/skills/.openspec-target
 .claude/skills/openspec-*
 .catalog/
+# Record of the upstream changes already analysed (see AGENTS.md), kept on the maintainer's disk.
+/upstream-reviews.json
