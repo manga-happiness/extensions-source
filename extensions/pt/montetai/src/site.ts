@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Adapted from Keiyoushi extensions-source, src/pt/montetai (MonteTai.kt), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa;
+// Adapted from Keiyoushi extensions-source, src/pt/montetai (MonteTai.kt), 8ca05b73ada878e8619bd9ed342171bffda107f4;
 // Keiyoushi/Tachiyomi contributors.
 // Changes: the site's address forms as TypeScript helpers: decoded slugs, links read on the site's hosts only, and
 // the `/media/<post id>/` cover path of the upstream `POST_ID_REGEX`.
@@ -72,6 +72,9 @@ export const postIdOf = (cover: string | undefined) => (cover ? POST_ID.exec(cov
 export const workUrl = (slug: string) => `${SITE}/obra/${encodeURIComponent(slug)}/`;
 export const chapterUrl = (slug: string, chapter: string) => `${SITE}/obra/${encodeURIComponent(slug)}/${encodeURIComponent(chapter)}/`;
 
-/** Upstream library paths: the series and chapter paths from before the site moved them to `/obra/`. */
-export const upstreamWorkPath = (slug: string) => `/manga/${encodeURIComponent(slug)}/`;
+/**
+ * Upstream library paths: a series without a cover, so without a post ID, keeps its `/obra/` path (upstream `storedUrl`),
+ * and chapters the paths from before the site moved them to `/obra/`.
+ */
+export const upstreamWorkPath = (slug: string) => `/obra/${encodeURIComponent(slug)}/`;
 export const upstreamChapterPath = (slug: string, chapter: string) => `/manga/${encodeURIComponent(slug)}/${encodeURIComponent(chapter)}/`;

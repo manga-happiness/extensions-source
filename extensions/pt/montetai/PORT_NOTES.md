@@ -1,6 +1,6 @@
 # Monte Tai port notes
 
-Reference: Keiyoushi `src/pt/montetai` at `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`, under Apache-2.0. The TypeScript
+Reference: Keiyoushi `src/pt/montetai` at `8ca05b73ada878e8619bd9ed342171bffda107f4`, under Apache-2.0. The TypeScript
 files identify their origin/modifications; the package carries this source's THIRD_PARTY_NOTICES.md and exact
 license terms.
 
@@ -27,7 +27,7 @@ standalone source on the public SDK and no longer depends on `platform-wordpress
   `.mtv-work-copy .mtv-status` (upstream `toStatus`) and the description as the plain text of
   `.mtv-work-synopsis-copy`; upstream's Markdown rating line is not ported. The work metadata is `{ slug, postId }`,
   the post ID read from `/media/<post id>/` in the cover (upstream `POST_ID_REGEX`), kept from the stored work when the
-  cover has none. A slug the site now redirects to another slug is an `IDENTITY_CONFLICT`.
+  cover has none; a work without a cover is listed and opened by its slug alone. A slug the site now redirects to another slug is an `IDENTITY_CONFLICT`.
 - Chapters: `a.mtv-chapter` of every page of the work, the page count read from the last number of
   `#mtv-chapters .mtv-pagination span` and pages 2 onwards from `?mt_chapter_page=<n>`, one after the other under the
   rate limit (upstream reads them in parallel). The chapter ID is its slug, its address `/obra/<slug>/<chapter>/`, its
@@ -56,12 +56,12 @@ from their `/obra/` addresses; the next update stores the new ones.
 
 - `pt.montetai`: `upstream.sourceId` `7427054289018024291`, the first 8 MD5 bytes of `monte tai/pt-BR/1`, sign bit cleared (MD5 e71232869075f1636f242eb8aad02e3b).
 
-The identity is `online`. Upstream stores a work as its numeric post ID since the redesign, or as `/manga/<slug>/`
-from the Madara theme, and keeps `/manga/<slug>/<chapter>/` chapter paths. A `/manga/<slug>/` (or `/obra/<slug>/`)
+The identity is `online`. Upstream stores a work as its numeric post ID since the redesign, as `/obra/<slug>/` when it
+has no cover to read the ID from, or as `/manga/<slug>/` from the Madara theme, and keeps `/manga/<slug>/<chapter>/` chapter paths. A `/manga/<slug>/` (or `/obra/<slug>/`)
 work converts without a request; a post ID asks the site for `?p=<id>` and reads the slug from the work page it
 redirects to (a post the site does not know, answered with 404 or not redirected to a work, stays unrecognized, and
 other failures are typed errors). Chapters convert from `/manga/<slug>/<chapter>/` or `/obra/<slug>/<chapter>/` of the
 same work; others keep their number or stay unmatched. `toUpstream` exports the post ID when the work metadata has it,
-else `/manga/<slug>/`, and chapters as `/manga/<slug>/<chapter>/`.
+else `/obra/<slug>/`, and chapters as `/manga/<slug>/<chapter>/`.
 
 Fixtures in `fixtures/` are synthetic; see `fixtures/README.md`.

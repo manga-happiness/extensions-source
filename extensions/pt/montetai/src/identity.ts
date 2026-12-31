@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Upstream URL forms from Keiyoushi extensions-source, src/pt/montetai (MonteTai.kt `getMangaUrl`,
-// `chapterFromElement`), 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
+// `chapterFromElement`), 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: TypeScript conversion between the upstream library forms and the source's slug references; a numeric post
 // ID resolves through the site's `?p=<id>` redirect, the only form that needs the network.
 import type { LocalChapterMatch, OperationOptions, UpstreamIdentity } from '@manga-happiness/extractor-sdk';
@@ -20,10 +20,10 @@ function workSlug(url: string): string | undefined {
 
 /**
  * Upstream identity of Monte Tai. Upstream stores a work as its numeric post ID (read from the cover since the site's
- * redesign) or, for entries from the madara theme, as `/manga/<slug>/`; chapters keep `/manga/<slug>/<chapter>/`
- * paths. Local works are the slug and local chapters the chapter slug, so a `/manga/` path converts without a
- * request, while a post ID asks the site for `?p=<id>` and reads the slug from its redirect. Exports use the post ID
- * when it is known, else `/manga/<slug>/`.
+ * redesign), as `/obra/<slug>/` when it has no cover or, for entries from the madara theme, as `/manga/<slug>/`;
+ * chapters keep `/manga/<slug>/<chapter>/` paths. Local works are the slug and local chapters the chapter slug, so a
+ * path converts without a request, while a post ID asks the site for `?p=<id>` and reads the slug from its redirect.
+ * Exports use the post ID when it is known, else `/obra/<slug>/`.
  */
 export function monteTaiIdentity(resolvePost: PostResolver): UpstreamIdentity {
   return {

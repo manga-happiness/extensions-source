@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the port of Keiyoushi extensions-source, src/pt/montetai, 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa.
+// Tests of the port of Keiyoushi extensions-source, src/pt/montetai, 8ca05b73ada878e8619bd9ed342171bffda107f4.
 // Changes: deterministic synthetic fixtures through an injected transport and clock; no network.
 import { describe, expect, it } from 'vitest';
 import { createDefaultContext, SourceError } from '@manga-happiness/extractor-sdk';
@@ -96,7 +96,7 @@ const failure = async (promise: Promise<unknown>) => {
 
 describe('Monte Tai catalog', () => {
   it('declares the implemented capabilities', () => {
-    expect(manifest.version).toBe('1.1.3');
+    expect(manifest.version).toBe('1.1.4');
     expect(manifest.capabilities).toMatchObject({
       popular: true,
       latestUpdates: true,
@@ -250,6 +250,30 @@ describe('Monte Tai details and chapters', () => {
     expect(bare.chapters).toHaveLength(3);
     expect(await source.getMangaUpdate({ manga: stored, fetchDetails: false, fetchChapters: false })).toEqual({ manga: stored });
     expect(requests).toHaveLength(3);
+  });
+
+  it('lists and opens works without a cover, which have no post ID', async () => {
+    const { source } = fixture((url) => {
+      if (url.pathname === '/obras/') return html(catalog.replace(/<img src="[^"]*\/77\/[^"]*" alt="" \/>/, ''));
+      if (url.pathname === `/obra/${SLUG}/`) return html(work.replace(/<img class="mtv-work-cover"[^>]*>/, ''));
+
+      return undefined;
+    });
+    const { items } = await source.getPopularManga(1);
+
+    expect(items).toHaveLength(2);
+    expect(items[0]).toEqual({
+      sourceId: manifest.id,
+      id: SLUG,
+      title: 'Cavaleiro Sintético',
+      url: `${SITE}/obra/${SLUG}/`,
+      metadata: { slug: SLUG },
+      status: 'ongoing',
+    });
+
+    const { manga } = await source.getMangaUpdate({ manga: items[0]!, fetchDetails: true, fetchChapters: false });
+
+    expect(manga).toEqual({ ...items[0], description: 'Uma sinopse sintética para testes.' });
   });
 
   it('refuses foreign references, renamed works and changed pages with typed errors', async () => {

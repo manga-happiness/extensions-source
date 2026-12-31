@@ -68,6 +68,7 @@ describe('Monte Tai upstream identity', () => {
           ],
         },
         { key: 'w2', url: `${SITE}/manga/segunda-obra/`, chapters: [] },
+        { key: 'coverless', url: '/obra/obra-sem-capa/', chapters: [{ url: '/manga/obra-sem-capa/capitulo-1/' }] },
         { key: 'other', url: 'https://example.com/manga/x/', chapters: [{ url: '/manga/x/capitulo-1/' }] },
       ],
     });
@@ -85,6 +86,11 @@ describe('Monte Tai upstream identity', () => {
         ],
       },
       { key: 'w2', manga: { id: 'segunda-obra', url: `${SITE}/obra/segunda-obra/`, metadata: { slug: 'segunda-obra' } }, chapters: [] },
+      {
+        key: 'coverless',
+        manga: { id: 'obra-sem-capa', url: `${SITE}/obra/obra-sem-capa/`, metadata: { slug: 'obra-sem-capa' } },
+        chapters: [{ url: '/manga/obra-sem-capa/capitulo-1/', chapter: { id: 'capitulo-1' } }],
+      },
       { key: 'other', manga: null, chapters: [{ url: '/manga/x/capitulo-1/', unmatched: true }] },
     ]);
   });
@@ -124,7 +130,7 @@ describe('Monte Tai upstream identity', () => {
     });
   });
 
-  it('exports the post ID when known, else /manga/<slug>/, with /manga/ chapter paths', async () => {
+  it('exports the post ID when known, else /obra/<slug>/, with /manga/ chapter paths', async () => {
     const { identity: offline, requests } = identity();
     const chapter = { sourceId: manifest.id, id: 'capitulo-112', mangaId: SLUG, name: 'Capítulo 112', url: '', metadata: {} };
     const back = await offline.toUpstream({
@@ -149,7 +155,7 @@ describe('Monte Tai upstream identity', () => {
           { id: 'capitulo-9', url: null },
         ],
       },
-      { key: 'slug', url: `/manga/${SLUG}/`, chapters: [{ id: 'capitulo-112', url: `/manga/${SLUG}/capitulo-112/` }] },
+      { key: 'slug', url: `/obra/${SLUG}/`, chapters: [{ id: 'capitulo-112', url: `/manga/${SLUG}/capitulo-112/` }] },
       { key: 'bad', url: null, chapters: [] },
     ]);
   });

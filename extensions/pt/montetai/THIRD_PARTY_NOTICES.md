@@ -7,7 +7,7 @@ replace the terms of the adapted upstream code below.
 ## Keiyoushi extensions-source
 
 - Upstream: https://github.com/keiyoushi/extensions-source
-- Reference: `3b0a5e269ddf1284eaf99422f3100951f0aeb9fa`
+- Reference: `8ca05b73ada878e8619bd9ed342171bffda107f4`
 - Paths: `src/pt/montetai/`.
 - Attribution: Keiyoushi extensions-source and its contributors, including the
   Tachiyomi extensions contributors whose work the project continues.

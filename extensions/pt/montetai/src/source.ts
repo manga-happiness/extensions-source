@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from Keiyoushi extensions-source, src/pt/montetai (MonteTai.kt, Filters.kt),
-// 3b0a5e269ddf1284eaf99422f3100951f0aeb9fa; Keiyoushi/Tachiyomi contributors.
+// 8ca05b73ada878e8619bd9ed342171bffda107f4; Keiyoushi/Tachiyomi contributors.
 // Changes: standalone TypeScript on the public SDK with its HTML helpers instead of the madara theme: slug IDs with the
 // post ID in metadata, the upstream rate limit, dynamic select filters cached in memory, sequential chapter pages,
 // the description as plain text, typed errors for missing selectors, an online upstream identity and cancellable SDK

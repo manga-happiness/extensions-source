@@ -1,7 +1,7 @@
 # Monte Tai controlled fixtures
 
 Synthetic pages following the selectors of Keiyoushi `src/pt/montetai/MonteTai.kt` at commit
-`3b0a5e269ddf1284eaf99422f3100951f0aeb9fa` (the site's own theme, after it left Madara). Titles, slugs, post IDs,
+`8ca05b73ada878e8619bd9ed342171bffda107f4` (the site's own theme, after it left Madara). Titles, slugs, post IDs,
 synopses and image URLs are invented; they are deterministic contract/parsing fixtures, not captured evidence of
 current website availability. No credentials or downloaded manga content are included.
 
